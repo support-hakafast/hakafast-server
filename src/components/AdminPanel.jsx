@@ -63,6 +63,7 @@ import {
 import KartTypesEditor from './KartTypesEditor.jsx';
 import DayPlanner from './DayPlanner.jsx';
 import BusyDayWizard from './BusyDayWizard.jsx';
+import PitPhotoScanModal from './PitPhotoScanModal.jsx';
 import { apiFetch } from '../utils/apiClient.js';
 import {
   usesIsolatedWorkspace,
@@ -160,8 +161,10 @@ const AdminPanel = () => {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showDayPlanner, setShowDayPlanner] = useState(false);
   const [showBusyDayWizard, setShowBusyDayWizard] = useState(false);
+  const [showPitPhotoScan, setShowPitPhotoScan] = useState(false);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [hasPassword, setHasPassword] = useState(false);
+  const [hasPitScanPin, setHasPitScanPin] = useState(false);
   const [adminUnlocked, setAdminUnlocked] = useState(true);
   const [adminAuthChecked, setAdminAuthChecked] = useState(false);
   const [isLicensed, setIsLicensed] = useState(false);
@@ -352,6 +355,7 @@ const AdminPanel = () => {
       if (s?.proLapThreshold) setProLapThreshold(s.proLapThreshold);
       if (s?.pitExitPosition) setPitExitPosition(s.pitExitPosition);
       setHasPassword(Boolean(s?.hasPassword));
+      setHasPitScanPin(Boolean(s?.hasPitScanPin));
       setIsLicensed(Boolean(s?.licensed));
     }).catch(() => {});
     fetch(`/api/championships?trackSlug=${encodeURIComponent(trackSlug)}`)
@@ -788,6 +792,12 @@ const AdminPanel = () => {
     await syncPitsWithServer(updatedLines);
   };
 
+  const applyPitPhotoScan = async (updatedLines) => {
+    setLinesData(updatedLines);
+    pitsLocalEditUntilRef.current = Date.now() + 2000;
+    await syncPitsWithServer(updatedLines);
+  };
+
   const handleDropOnLaneKart = (e, laneId, toIndex) => {
     e.preventDefault();
     e.stopPropagation();
@@ -1078,9 +1088,13 @@ const AdminPanel = () => {
     }
   };
 
-  const saveLevelSettings = async (settingsPassword) => {
+  const saveLevelSettings = async (settingsPassword, pitScanPin) => {
     if (settingsPassword && !isStrongPassword(settingsPassword)) {
       showAlert(t('admin_password_weak'));
+      return;
+    }
+    if (pitScanPin && !/^\d{4,6}$/.test(pitScanPin)) {
+      showAlert(t('admin_pit_scan_pin_weak'));
       return;
     }
     try {
@@ -1092,11 +1106,14 @@ const AdminPanel = () => {
           proLapThreshold,
           pitExitPosition,
           editPassword: settingsPassword || undefined,
+          pitScanPin: pitScanPin || undefined,
         }),
       }, trackSlug);
       const result = await res.json();
       if (!result.success && result.error === 'weak_password') { showAlert(t('admin_password_weak')); return; }
+      if (!result.success && result.error === 'weak_pin') { showAlert(t('admin_pit_scan_pin_weak')); return; }
       if (settingsPassword) setHasPassword(true);
+      if (pitScanPin) setHasPitScanPin(true);
       showAlert(t('admin_level_settings_saved'));
     } catch { showAlert(t('admin_alert_server_error')); }
   };
@@ -1583,13 +1600,13 @@ const AdminPanel = () => {
     }
   };
 
-  const simulateTransponderPitExit = async (laneId, kartNum) => {
+  const releaseKartFromLane = async (laneId, kartNum) => {
     if (!assignedHeatKarts.has(Number(kartNum))) return;
     try {
-      const res = await apiFetch('/api/transponder/pit-exit', {
+      const res = await apiFetch('/api/admin/kart-launch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transponder_id: String(kartNum) }),
+        body: JSON.stringify({ kart_number: kartNum, laneId }),
       }, trackSlug);
       const data = await res.json();
       if (!data.success) {
@@ -1600,7 +1617,7 @@ const AdminPanel = () => {
       window.setTimeout(() => setTransponderFlashLane((prev) => (prev === laneId ? null : prev)), 700);
       applySessionPayload(data);
     } catch {
-      /* ignore simulation errors */
+      /* ignore release errors */
     }
   };
 
@@ -1631,15 +1648,15 @@ const AdminPanel = () => {
           <button
             type="button"
             className={`transponder-beacon-btn${transponderFlashLane === laneId ? ' is-detected' : ''}`}
-            onClick={() => exitKart && simulateTransponderPitExit(laneId, exitKart)}
+            onClick={() => exitKart && releaseKartFromLane(laneId, exitKart)}
             disabled={!transponderReady}
-            title={transponderReady ? t('admin_transponder_simulate') : t('admin_transponder_idle')}
-            aria-label={t('admin_transponder_simulate')}
+            title={transponderReady ? t('admin_release_kart') : t('admin_release_idle')}
+            aria-label={t('admin_release_kart')}
           >
             <span className="transponder-beacon" aria-hidden />
           </button>
           {transponderReady && (
-            <span className="transponder-hint">{t('admin_transponder_simulate')}</span>
+            <span className="transponder-hint">{t('admin_release_kart')}</span>
           )}
         </div>
         <div className="lane-exit-track" />
@@ -1763,10 +1780,20 @@ const AdminPanel = () => {
           onUnlocked={() => setAdminUnlocked(true)}
         />
       )}
+      {showPitPhotoScan && (
+        <PitPhotoScanModal
+          trackSlug={trackSlug}
+          linesData={linesData}
+          darkMode={adminTheme === 'dark'}
+          onClose={() => setShowPitPhotoScan(false)}
+          onApply={applyPitPhotoScan}
+        />
+      )}
       {showAdvanced && (
         <AdvancedSettingsModal
           trackSlug={trackSlug}
           hasPassword={hasPassword}
+          hasPitScanPin={hasPitScanPin}
           isLicensed={isLicensed}
           darkMode={adminTheme === 'dark'}
           onClose={() => setShowAdvanced(false)}
@@ -2079,6 +2106,7 @@ const AdminPanel = () => {
             <div className="pits-zone" data-tour="pits">
               <div className="panel-head-row">
                 <h2>{t('admin_pits_title')}</h2>
+                <button type="button" className="btn-muted" onClick={() => setShowPitPhotoScan(true)}>{t('admin_pit_scan_button')}</button>
                 <button type="button" className="btn-purple" onClick={addNewLane}>{t('admin_add_lane')}</button>
               </div>
               <p className="lane-reorder-hint">{t('admin_lane_kart_reorder_hint')}</p>

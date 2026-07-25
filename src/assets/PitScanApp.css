@@ -1,0 +1,230 @@
+.pit-scan-app-page {
+  min-height: 100vh;
+  background: #f8fafc;
+  color: #0f172a;
+  direction: rtl;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: 16px 16px 60px;
+}
+
+.pit-scan-app-loading {
+  background: #f8fafc;
+}
+
+.pit-scan-app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.pit-scan-app-card {
+  max-width: 480px;
+  margin: 0 auto;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 22px 20px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.pit-scan-app-card h1 {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #000080;
+  margin: 0 0 14px;
+}
+
+.pit-scan-app-gate {
+  text-align: center;
+  margin-top: 10vh;
+}
+
+.pit-scan-app-hint {
+  color: #64748b;
+  font-size: 0.92rem;
+  margin: 0 0 16px;
+}
+
+.pit-scan-app-error {
+  color: #b91c1c;
+  font-size: 0.88rem;
+  margin: 6px 0 12px;
+}
+
+.pit-scan-app-pin-input {
+  width: 100%;
+  font-size: 1.6rem;
+  letter-spacing: 0.3em;
+  text-align: center;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  margin-bottom: 14px;
+}
+
+.pit-scan-app-btn-primary,
+.pit-scan-app-btn-secondary {
+  display: block;
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  border: none;
+  cursor: pointer;
+}
+
+.pit-scan-app-btn-primary {
+  background: #40e0d0;
+  color: #062825;
+}
+
+.pit-scan-app-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pit-scan-app-btn-secondary {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+}
+
+.pit-scan-app-source-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.pit-scan-app-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.pit-scan-app-lane-chip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+
+.pit-scan-app-lane-name {
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.pit-scan-app-lane-karts {
+  font-family: monospace;
+  color: #475569;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.pit-scan-app-lane-empty {
+  color: #94a3b8;
+}
+
+.pit-scan-app-preview {
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 14px;
+}
+
+.pit-scan-app-camera-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pit-scan-app-camera-view {
+  width: 100%;
+  max-height: 340px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #000;
+  object-fit: contain;
+}
+
+.pit-scan-app-results {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.pit-scan-app-lane-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.pit-scan-app-lane-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-inline-end: 8px;
+}
+
+.pit-scan-app-lane-row.is-diff {
+  background: #fff7ed;
+  border-color: #fdba74;
+}
+
+.pit-scan-app-lane-row.is-match {
+  background: #f0fdf4;
+  border-color: #86efac;
+  opacity: 0.7;
+}
+
+.pit-scan-app-lane-diff-vals {
+  font-family: monospace;
+  font-size: 0.85rem;
+  color: #334155;
+}
+
+.pit-scan-app-unmatched {
+  font-size: 0.84rem;
+  color: #b45309;
+}
+
+.pit-scan-app-status {
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: #ecfdf5;
+  border: 1px solid #86efac;
+  border-radius: 10px;
+  color: #166534;
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pit-scan-app-page { background: #0a1628; color: #f1f5f9; }
+  .pit-scan-app-card { background: #111d33; border-color: #1e2b45; }
+  .pit-scan-app-card h1 { color: #7dd3fc; }
+  .pit-scan-app-hint { color: #94a3b8; }
+  .pit-scan-app-pin-input { background: #0a1628; color: #f1f5f9; border-color: #334155; }
+  .pit-scan-app-btn-secondary { background: #1e2b45; color: #e2e8f0; border-color: #334155; }
+  .pit-scan-app-lane-chip { background: #0a1628; border-color: #1e2b45; }
+  .pit-scan-app-lane-karts { color: #cbd5e1; }
+  .pit-scan-app-lane-row.is-diff { background: #2a1a06; border-color: #b45309; }
+  .pit-scan-app-lane-row.is-match { background: #052e16; border-color: #16a34a; }
+  .pit-scan-app-lane-diff-vals { color: #cbd5e1; }
+  .pit-scan-app-status { background: #052e16; border-color: #16a34a; color: #86efac; }
+}

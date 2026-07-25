@@ -13,6 +13,7 @@ import PaymentDemoPage from './components/PaymentDemoPage.jsx';
 import InstallGuidePage from './components/InstallGuidePage.jsx';
 import SetupWizard from './components/SetupWizard.jsx';
 import Reception from './components/Reception.jsx';
+import PitScanApp from './components/PitScanApp.jsx';
 import ResultsPage from './components/ResultsPage.jsx';
 import ChampionshipPage from './components/ChampionshipPage.jsx';
 import BookingPage from './components/BookingPage.jsx';
@@ -68,6 +69,7 @@ function App() {
               <Route path="/admin.html" element={<AdminPanel />} />
               <Route path="/reception" element={<Reception />} />
               <Route path="/reception/:track" element={<Reception />} />
+              <Route path="/pit-scan/:track" element={<PitScanApp />} />
               <Route path="/results" element={<ResultsPage />} />
               <Route path="/results/:heatId" element={<ResultsPage />} />
               <Route path="/live-timing" element={<LiveTiming />} />

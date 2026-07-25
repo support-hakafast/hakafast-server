@@ -2968,6 +2968,104 @@ html:has(.admin-no-scroll) body {
   border-top-color: #334155;
 }
 
+.admin-pit-scan-modal {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.pit-scan-preview {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 8px;
+  margin: 10px 0;
+  border: 1px solid #e2e8f0;
+}
+
+.pit-scan-source-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pit-scan-source-row > button {
+  flex: 1;
+}
+
+.pit-scan-camera-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pit-scan-camera-view {
+  width: 100%;
+  max-height: 320px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #000;
+  object-fit: contain;
+}
+
+.pit-scan-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.pit-scan-lane-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.pit-scan-lane-diff {
+  background: #fff7ed;
+  border-color: #fdba74;
+}
+
+.pit-scan-lane-match {
+  background: #f0fdf4;
+  border-color: #86efac;
+  opacity: 0.75;
+}
+
+.pit-scan-lane-name {
+  font-weight: 600;
+}
+
+.pit-scan-lane-current,
+.pit-scan-lane-detected {
+  font-family: monospace;
+  white-space: nowrap;
+}
+
+.pit-scan-unmatched {
+  font-size: 0.8rem;
+  color: #b45309;
+}
+
+.admin-modal-dark .pit-scan-lane-row {
+  border-color: #334155;
+}
+
+.admin-modal-dark .pit-scan-lane-diff {
+  background: #422006;
+  border-color: #b45309;
+}
+
+.admin-modal-dark .pit-scan-lane-match {
+  background: #052e16;
+  border-color: #16a34a;
+}
+
 .admin-modal-dark .decoder-status-label {
   color: #e2e8f0;
 }

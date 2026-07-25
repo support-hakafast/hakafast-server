@@ -78,6 +78,7 @@ function createStore(trackSlug = 'kart-demo') {
       proLapThreshold: '42.000',
       pitExitPosition: 'bottom',
       licenseKey: '',
+      pitScanPin: '',
     },
     trackSetup: null,
     trackProfile: null,

@@ -7,6 +7,7 @@ import { apiFetch } from '../utils/apiClient.js';
 export default function AdvancedSettingsModal({
   trackSlug,
   hasPassword,
+  hasPitScanPin,
   isLicensed,
   darkMode = false,
   onClose,
@@ -32,6 +33,7 @@ export default function AdvancedSettingsModal({
   const [gatePassword, setGatePassword] = useState('');
   const [unlocked, setUnlocked] = useState(!hasPassword);
   const [settingsPassword, setSettingsPassword] = useState('');
+  const [pitScanPin, setPitScanPin] = useState('');
   const [editLookup, setEditLookup] = useState('');
   const [editLevel, setEditLevel] = useState('Amateur');
   const [editPassword, setEditPassword] = useState('');
@@ -146,7 +148,11 @@ export default function AdvancedSettingsModal({
       showAlert(t('admin_password_weak'));
       return;
     }
-    onSaveSettings(settingsPassword);
+    if (pitScanPin && !/^\d{4,6}$/.test(pitScanPin)) {
+      showAlert(t('admin_pit_scan_pin_weak'));
+      return;
+    }
+    onSaveSettings(settingsPassword, pitScanPin);
   };
 
   const modalThemeClass = darkMode ? 'admin-modal-dark' : 'admin-modal-light';
@@ -189,6 +195,23 @@ export default function AdvancedSettingsModal({
               placeholder={t('admin_edit_password_set_placeholder')}
             />
             <p className="password-hint">{t('admin_password_rules_optional')}</p>
+
+            <label className="field-label">{t('admin_pit_scan_pin_label')}</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              value={pitScanPin}
+              onChange={(e) => setPitScanPin(e.target.value.replace(/\D/g, ''))}
+              placeholder={hasPitScanPin ? t('admin_pit_scan_pin_set_placeholder') : t('admin_pit_scan_pin_placeholder')}
+              dir="ltr"
+            />
+            <p className="password-hint">{t('admin_pit_scan_pin_hint')}</p>
+            <p className="level-hint" dir="ltr" style={{ wordBreak: 'break-all' }}>
+              {typeof window !== 'undefined' ? `${window.location.origin}/pit-scan/${trackSlug}` : `/pit-scan/${trackSlug}`}
+            </p>
+
             <button type="button" className="btn-muted btn-full" onClick={saveSettings}>{t('admin_save_level_settings')}</button>
 
             <hr className="panel-divider" />
