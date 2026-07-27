@@ -100,15 +100,21 @@ New-Item -ItemType Directory -Path $Stage -Force | Out-Null
 $Include = @(
   'server.js', 'demoStore.js', 'liveBroadcast.js', 'lapStats.js',
   'installConfig.js', 'persistentStore.js', 'fileExport.js', 'rentixWebhook.js', 'ambTranx160.js', 'security.js',
-  'enduranceRules.js', 'trackProfile.js', 'ambP3Parser.js',
-  'translations.json', 'CHANGELOG.md',
-  'package.json', 'package-lock.json', 'dist', 'public', 'kiosk', 'scripts'
+  'enduranceRules.js', 'trackProfile.js', 'ambP3Parser.js', 'publicAvailability.js', 'pitPhotoScan.js',
+  'CHANGELOG.md',
+  'package.json', 'package-lock.json', 'dist', 'public', 'kiosk', 'scripts',
+  'src\data', 'src\i18n\translations.json'
 )
 $MissingFiles = @()
 foreach ($item in $Include) {
   $src = Join-Path $Root $item
   if (Test-Path $src) {
-    Copy-Item $src (Join-Path $Stage $item) -Recurse -Force
+    $dest = Join-Path $Stage $item
+    $destParent = Split-Path $dest -Parent
+    if ($destParent -and -not (Test-Path $destParent)) {
+      New-Item -ItemType Directory -Path $destParent -Force | Out-Null
+    }
+    Copy-Item $src $dest -Recurse -Force
   } else {
     if ($item -in @('package-lock.json', 'kiosk', 'enduranceRules.js', 'trackProfile.js', 'ambP3Parser.js', 'CHANGELOG.md', 'scripts')) {
       Write-Host "  WARNING: Optional file $item not found - skipping." -ForegroundColor Yellow
@@ -212,21 +218,29 @@ if ($Dotnet -and (Test-Path (Join-Path $KioskShell 'HakafastKiosk.csproj'))) {
 }
 
 # --- Install production dependencies ---
-# serialport is a native addon - must be built on the same platform as the target PC (Windows x64)
+# serialport ships prebuilt win32-x64 binaries (@serialport/bindings-cpp/prebuilds) - no
+# compiler needed on the build machine or the target PC. Do NOT pass --build-from-source:
+# it forces a from-source native compile, which requires a full C++ build toolchain that
+# most machines (including this one) don't have, and which silently corrupts node_modules
+# on failure. A plain install resolves the prebuilt binary via node-gyp-build instead.
 Write-Host "==> Installing production dependencies in stage..." -ForegroundColor Cyan
 Push-Location $Stage
-try {
-  # Use npm install (not ci) so native addons like serialport are rebuilt for this platform
-  $InstallResult = npm install --omit=dev --build-from-source 2>&1
-  if ($LASTEXITCODE -ne 0) {
-    Write-Host "  npm install failed." -ForegroundColor Red
-    Write-Host "  Output: $InstallResult" -ForegroundColor Red
-    Pop-Location
-    exit 1
-  }
-} catch {
-  Write-Host "  WARNING: npm install encountered an issue: $($_.Exception.Message)" -ForegroundColor Yellow
-  # Continue anyway - node_modules may still be usable
+# Run npm via cmd.exe so its stderr is merged into stdout as plain text before PowerShell
+# sees it. PowerShell 5.1 wraps a native command's stderr lines as ErrorRecords, and a
+# pipeline consuming them (2>&1 | ...) can throw a terminating NativeCommandError on the
+# first such line - even an harmless "npm warn" - well before $LASTEXITCODE is checked.
+# cmd.exe /c ... 2>&1 sidesteps that entirely: PowerShell only ever sees plain stdout text.
+cmd.exe /c "npm install --omit=dev 2>&1"
+$InstallExitCode = $LASTEXITCODE
+if ($InstallExitCode -ne 0) {
+  Write-Host "  npm install failed (exit code $InstallExitCode)." -ForegroundColor Red
+  Pop-Location
+  exit 1
+}
+if (-not (Test-Path (Join-Path $Stage 'node_modules\serialport'))) {
+  Write-Host "  ERROR: node_modules\serialport missing after install - decoder connectivity would be broken." -ForegroundColor Red
+  Pop-Location
+  exit 1
 }
 Pop-Location
 
