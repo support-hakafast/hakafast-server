@@ -12,6 +12,16 @@ const fileExport = require('./fileExport');
 const rentixWebhook = require('./rentixWebhook');
 const { createLiveBroadcast } = require('./liveBroadcast');
 const { createAmbTranx160Decoder } = require('./ambTranx160');
+const { scanPitPhoto } = require('./pitPhotoScan');
+const security = require('./security');
+
+let _pricingModule = null;
+function getPricingModule() {
+  if (!_pricingModule) {
+    _pricingModule = import('./src/data/pricing.js');
+  }
+  return _pricingModule;
+}
 
 installConfig.ensureDataDirs();
 
@@ -152,13 +162,18 @@ if (!hasBuild) {
   console.warn('WARNING: dist/index.html not found. Run "npm run build" before starting.');
 }
 
-app.use(express.json());
+app.use(express.json({ limit: '15mb' }));
 
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'hakafast_secret_key_2026',
+  secret: security.getSessionSecret(),
   resave: false,
-  saveUninitialized: true,
-  cookie: { maxAge: 24 * 60 * 60 * 1000 },
+  saveUninitialized: false,
+  cookie: {
+    maxAge: 24 * 60 * 60 * 1000,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.HF_COOKIE_SECURE === '1',
+  },
 }));
 
 const pool = new Pool({
@@ -314,7 +329,7 @@ function isValidLicenseKey(key) {
   if (!key || typeof key !== 'string') return false;
   const k = key.trim();
   if (VALID_LICENSE_KEYS.size > 0 && VALID_LICENSE_KEYS.has(k)) return true;
-  // Dev fallback: any key starting with HF- and 12+ chars is valid when no keys configured
+  if (process.env.NODE_ENV === 'production' || installConfig.isLocalInstall()) return false;
   if (VALID_LICENSE_KEYS.size === 0) return /^HF-[A-Z0-9]{8,}$/i.test(k);
   return false;
 }
@@ -452,8 +467,39 @@ app.get('/hq', (req, res) => {
         <label>הערה (אופציונלי)</label>
         <input type="text" id="note" placeholder="ניסיון חינם עד 2026-09..." dir="auto">
       </div>
-      <button onclick="issueKey()">הנפק מפתח</button>
     </div>
+
+    <div class="row">
+      <div class="f">
+        <label>מספר קארטים בצי</label>
+        <input type="number" id="kartCount" min="1" placeholder="20" oninput="refreshQuote()">
+      </div>
+      <div class="f">
+        <label>חבילה (לפי גודל הצי)</label>
+        <input type="text" id="tierDisplay" disabled placeholder="—" dir="auto">
+      </div>
+    </div>
+
+    <div class="row" style="gap:1rem">
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.82rem;color:#e2e8f0"><input type="checkbox" id="addonLiveScreen" onchange="refreshQuote()" style="width:auto">מסך live נוסף</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.82rem;color:#e2e8f0"><input type="checkbox" id="addonReception" onchange="refreshQuote()" style="width:auto">מודול קבלה</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.82rem;color:#e2e8f0"><input type="checkbox" id="addonRentix" onchange="refreshQuote()" style="width:auto">אינטגרציית Rentix</label>
+    </div>
+    <div class="row" style="gap:1rem">
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.82rem;color:#e2e8f0"><input type="checkbox" id="addonPaymentKiosk" onchange="refreshQuote()" style="width:auto">קיוסק תשלום</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.82rem;color:#e2e8f0"><input type="checkbox" id="addonTravel" onchange="refreshQuote()" style="width:auto">נסיעה</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.82rem;color:#40e0d0;font-weight:700"><input type="checkbox" id="includeCarePlan" onchange="refreshQuote()" style="width:auto">כלול Care Plan שנתי</label>
+    </div>
+
+    <div id="quote-box" style="display:none;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:1rem;font-size:0.85rem">
+      <div id="quote-lines" style="display:flex;flex-direction:column;gap:4px;color:#cbd5e1"></div>
+      <div style="border-top:1px solid #334155;margin-top:0.6rem;padding-top:0.6rem;display:flex;justify-content:space-between;font-size:1rem;font-weight:800;color:#40e0d0">
+        <span>סה"כ כולל מע"מ</span><span id="quote-total"></span>
+      </div>
+    </div>
+
+    <button onclick="issueKey()">הנפק מפתח</button>
+
     <div id="new-key-result" style="display:none;background:#0f172a;border:1px solid #40e0d0;border-radius:8px;padding:1rem">
       <p style="color:#94a3b8;font-size:0.78rem;margin-bottom:0.4rem">מפתח רישיון חדש:</p>
       <p id="new-key-value" style="font-family:monospace;color:#40e0d0;font-size:1.1rem;word-break:break-all"></p>
@@ -466,8 +512,8 @@ app.get('/hq', (req, res) => {
     <button onclick="loadKeys()" style="width:auto;background:#1e293b;border:1px solid #334155;color:#94a3b8;font-size:0.82rem">רענן</button>
     <div style="overflow-x:auto">
       <table id="keys-table">
-        <thead><tr><th>מפתח</th><th>מסלול</th><th>Slug</th><th>הנפקה</th><th>הערה</th><th>סטטוס</th><th></th></tr></thead>
-        <tbody id="keys-body"><tr><td colspan="7" style="color:#94a3b8;text-align:center">טוען...</td></tr></tbody>
+        <thead><tr><th>מפתח</th><th>מסלול</th><th>Slug</th><th>הנפקה</th><th>חבילה</th><th>הערה</th><th>סטטוס</th><th></th></tr></thead>
+        <tbody id="keys-body"><tr><td colspan="8" style="color:#94a3b8;text-align:center">טוען...</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -505,15 +551,65 @@ function logout() {
   document.getElementById('code').value = '';
 }
 
+function ils(n) { return '₪' + Number(n || 0).toLocaleString('he-IL'); }
+
+function currentAddons() {
+  return {
+    liveScreen: document.getElementById('addonLiveScreen').checked,
+    reception: document.getElementById('addonReception').checked,
+    rentix: document.getElementById('addonRentix').checked,
+    paymentKiosk: document.getElementById('addonPaymentKiosk').checked,
+    travel: document.getElementById('addonTravel').checked,
+  };
+}
+
+const TIER_LABEL = { Standard: 'Standard (עד 15 קארטים)', Pro: 'Pro (16–25 קארטים)', Enterprise: 'Enterprise (26+ קארטים)' };
+
+async function refreshQuote() {
+  const kartCount = Number(document.getElementById('kartCount').value);
+  const box = document.getElementById('quote-box');
+  const tierDisplay = document.getElementById('tierDisplay');
+  if (!kartCount || kartCount < 1) {
+    box.style.display = 'none';
+    tierDisplay.value = '';
+    return;
+  }
+  const includeCarePlan = document.getElementById('includeCarePlan').checked;
+  const r = await fetch('/api/hq/quote', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json','x-hq-token':TOKEN},
+    body: JSON.stringify({ kartCount, addons: currentAddons(), includeCarePlan })
+  });
+  const d = await r.json();
+  if (!d.quote) return;
+  tierDisplay.value = TIER_LABEL[d.tier] || d.tier;
+  const lines = document.getElementById('quote-lines');
+  const licensePrice = d.pricing.license[d.tier].price;
+  let rows = [
+    ['רישיון ' + d.tier, ils(licensePrice)],
+    ['התקנה וכיול', ils(d.pricing.services.install)],
+    ['יום הדרכה', ils(d.pricing.services.trainingDay)],
+  ];
+  if (d.quote.addons > 0) rows.push(['תוספות', ils(d.quote.addons)]);
+  if (d.quote.carePlan > 0) rows.push(['Care Plan שנתי', ils(d.quote.carePlan)]);
+  rows.push(['לפני מע"מ', ils(d.quote.beforeVat)]);
+  rows.push(['מע"מ (18%)', ils(d.quote.vat)]);
+  lines.innerHTML = rows.map((r) => '<div style="display:flex;justify-content:space-between"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>').join('');
+  document.getElementById('quote-total').textContent = ils(d.quote.total);
+  box.style.display = '';
+}
+
 async function issueKey() {
   const trackName = document.getElementById('trackName').value.trim();
   const trackSlug = document.getElementById('trackSlug').value.trim();
   const note = document.getElementById('note').value.trim();
+  const kartCount = Number(document.getElementById('kartCount').value) || undefined;
+  const includeCarePlan = document.getElementById('includeCarePlan').checked;
   if (!trackName || !trackSlug) { showToast('יש למלא שם מסלול ו-slug', true); return; }
   const r = await fetch('/api/hq/issue-key', {
     method: 'POST',
     headers: {'Content-Type':'application/json','x-hq-token':TOKEN},
-    body: JSON.stringify({ trackName, trackSlug, note })
+    body: JSON.stringify({ trackName, trackSlug, note, kartCount, addons: currentAddons(), includeCarePlan })
   });
   const d = await r.json();
   if (d.key) {
@@ -548,7 +644,7 @@ async function loadKeys() {
   const d = await r.json();
   const tbody = document.getElementById('keys-body');
   if (!d.keys || !d.keys.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="color:#94a3b8;text-align:center">אין רישיונות עדיין</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" style="color:#94a3b8;text-align:center">אין רישיונות עדיין</td></tr>';
     return;
   }
   tbody.innerHTML = d.keys.slice().reverse().map((e) => \`
@@ -557,6 +653,7 @@ async function loadKeys() {
       <td>\${e.trackName}</td>
       <td style="font-family:monospace;font-size:0.75rem">\${e.trackSlug}</td>
       <td style="white-space:nowrap">\${new Date(e.issuedAt).toLocaleDateString('he-IL')}</td>
+      <td style="color:#94a3b8">\${e.tier ? (e.tier + ' · ' + e.kartCount + ' קארטים' + (e.quote ? '<br><span style="color:#40e0d0">' + ils(e.quote.total) + '</span>' : '')) : ''}</td>
       <td style="color:#94a3b8">\${e.note || ''}</td>
       <td>\${e.revoked ? '<span class="badge-revoked">בוטל</span>' : '<span class="badge-active">פעיל</span>'}</td>
       <td>\${e.revoked ? '' : \`<button class="revoke-btn" onclick="revokeKey('\${e.key}')">בטל</button>\`}</td>
@@ -594,11 +691,36 @@ app.get('/api/hq/keys', requireHq, (req, res) => {
   res.json({ keys: hqIssuedKeys });
 });
 
-app.post('/api/hq/issue-key', requireHq, (req, res) => {
-  const { trackName, trackSlug, note } = req.body || {};
+app.post('/api/hq/quote', requireHq, async (req, res) => {
+  const { kartCount, addons, includeCarePlan } = req.body || {};
+  const n = Number(kartCount);
+  if (!Number.isFinite(n) || n < 1) return res.status(400).json({ error: 'invalid_kart_count' });
+  const { tierForKartCount, quoteTotal, PRICING } = await getPricingModule();
+  const tier = tierForKartCount(n);
+  const quote = quoteTotal(tier, { includeCarePlan: Boolean(includeCarePlan), addons: addons || {} });
+  return res.json({ tier, kartCount: n, quote, pricing: PRICING });
+});
+
+app.post('/api/hq/issue-key', requireHq, async (req, res) => {
+  const { trackName, trackSlug, note, kartCount, addons, includeCarePlan } = req.body || {};
   if (!trackName || !trackSlug) return res.status(400).json({ error: 'missing_fields' });
   const key = generateLicenseKey(trackSlug);
-  const entry = { key, trackName, trackSlug: trackSlug.trim(), issuedAt: new Date().toISOString(), note: note || '', revoked: false };
+  const entry = {
+    key,
+    trackName,
+    trackSlug: trackSlug.trim(),
+    issuedAt: new Date().toISOString(),
+    note: note || '',
+    revoked: false,
+  };
+  const n = Number(kartCount);
+  if (Number.isFinite(n) && n >= 1) {
+    const { tierForKartCount, quoteTotal } = await getPricingModule();
+    const tier = tierForKartCount(n);
+    entry.kartCount = n;
+    entry.tier = tier;
+    entry.quote = quoteTotal(tier, { includeCarePlan: Boolean(includeCarePlan), addons: addons || {} });
+  }
   hqIssuedKeys.push(entry);
   saveHqKeys(hqIssuedKeys);
   VALID_LICENSE_KEYS = buildValidKeySet();
@@ -662,6 +784,87 @@ function isStrongPassword(password) {
   return true;
 }
 
+const authRateLimit = security.createRateLimiter({ windowMs: 60_000, max: 15 });
+
+function getWorkspaceEditPassword(req) {
+  const demo = demoStore.resolveWorkspace(req);
+  if (demo?.levelSettings?.editPassword) return demo.levelSettings.editPassword;
+  if (levelSettings.editPassword) return levelSettings.editPassword;
+  return '';
+}
+
+function adminWritePasswordRequired(req) {
+  if (!installConfig.isLocalInstall() || !installConfig.isSetupComplete()) return false;
+  return Boolean(getWorkspaceEditPassword(req));
+}
+
+function isAdminSessionUnlocked(req) {
+  const install = installConfig.loadInstallConfig();
+  const workspaceId = install?.workspaceId;
+  if (!workspaceId) return false;
+  return req.session?.adminUnlocked === workspaceId;
+}
+
+function requireAdminWrite(req, res, next) {
+  if (!adminWritePasswordRequired(req)) return next();
+  if (isAdminSessionUnlocked(req)) return next();
+  return res.status(401).json({ success: false, error: 'admin_auth_required' });
+}
+
+function requireLocalTransponder(req, res, next) {
+  if (process.env.HF_ALLOW_REMOTE_TRANSPONDER === '1') return next();
+  if (security.isLocalRequest(req)) return next();
+  return res.status(403).json({ success: false, error: 'local_only' });
+}
+
+function getWorkspacePitScanPin(req) {
+  const demo = demoStore.resolveWorkspace(req);
+  if (demo?.levelSettings?.pitScanPin) return demo.levelSettings.pitScanPin;
+  if (levelSettings.pitScanPin) return levelSettings.pitScanPin;
+  return '';
+}
+
+function pitScanUnlockKey(req) {
+  const demo = demoStore.resolveWorkspace(req);
+  return demo?.workspaceId || requestTrackSlug(req) || 'default';
+}
+
+function requirePitScanAuth(req, res, next) {
+  const pin = getWorkspacePitScanPin(req);
+  if (!pin) return res.status(401).json({ success: false, error: 'pit_scan_pin_not_set' });
+  const unlocked = req.session?.pitScanUnlocked || {};
+  if (unlocked[pitScanUnlockKey(req)]) return next();
+  return res.status(401).json({ success: false, error: 'pit_scan_auth_required' });
+}
+
+function requireInstallOpen(req, res, next) {
+  if (!installConfig.isSetupComplete()) return next();
+  if (req.path === '/api/install/config' && req.method === 'GET') return next();
+  if (isAdminSessionUnlocked(req)) return next();
+  if (!adminWritePasswordRequired(req)) return next();
+  return res.status(403).json({ success: false, error: 'setup_closed' });
+}
+
+app.use((req, res, next) => {
+  const p = req.path;
+  if (p.startsWith('/api/transponder/') || p === '/api/decoder/passing') {
+    return requireLocalTransponder(req, res, next);
+  }
+  if (p.startsWith('/api/install/') && p !== '/api/install/config') {
+    return requireInstallOpen(req, res, next);
+  }
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  const adminPublicWrite = [
+    '/api/admin/unlock',
+    '/api/admin/verify-settings-password',
+  ];
+  if (adminPublicWrite.includes(p) || /^\/api\/admin\/login\/?/.test(p)) return next();
+  if (p.startsWith('/api/admin/') || p === '/api/workspace/reset') {
+    return requireAdminWrite(req, res, next);
+  }
+  return next();
+});
+
 function lapToSeconds(lap) {
   if (!lap || typeof lap !== 'string') return Infinity;
   const trimmed = lap.trim();
@@ -693,14 +896,15 @@ async function applyAutoLevelUpgrades(trackId = 1) {
 }
 
 function adminLoginRequired(trackName) {
-  if (demoStore.isIsolatedTrack(trackName)) return false;
-  return Boolean(levelSettings.editPassword || trackCredentials[trackName]);
+  if (installConfig.isLocalInstall()) {
+    const install = installConfig.loadInstallConfig();
+    if (install?.workspaceId) {
+      const store = demoStore.resolveFromParts(install.trackSlug, install.workspaceId);
+      return Boolean(store?.levelSettings?.editPassword);
+    }
+  }
+  return Boolean(levelSettings.editPassword);
 }
-
-const trackCredentials = {
-  'holyland-racing': 'fast123',
-  'go-karting': 'track2026',
-};
 
 function sendSpaIndex(res) {
   if (!hasBuild) {
@@ -801,6 +1005,84 @@ app.post('/api/admin/update-pits', (req, res) => {
   const demo = demoStore.resolveWorkspace(req);
   if (demo) {
     demo.pitLines = demoStore.sanitizePitLines(req.body.newLines);
+    return res.json({ success: true });
+  }
+  pitLines = req.body.newLines;
+  return res.json({ success: true });
+});
+
+app.post('/api/admin/pit-photo-scan', async (req, res) => {
+  if (missingIsolatedWorkspace(req)) return res.json({ success: false, error: 'no_workspace' });
+  const demo = demoStore.resolveWorkspace(req);
+  const currentLines = demo ? demo.pitLines : pitLines;
+  const { imageDataUrl } = req.body || {};
+  if (!imageDataUrl) return res.json({ success: false, error: 'missing_image' });
+
+  const lanes = Object.entries(currentLines || {}).map(([id, lane]) => ({
+    id,
+    name: lane.name || `Lane ${id}`,
+    karts: lane.karts || [],
+  }));
+
+  const scan = await scanPitPhoto({ imageDataUrl, lanes });
+  return res.json(scan);
+});
+
+const pitScanPinRateLimit = security.createRateLimiter({ windowMs: 60_000, max: 10 });
+
+app.post('/api/pit-scan/verify-pin', (req, res) => {
+  if (missingIsolatedWorkspace(req)) return res.json({ success: false, error: 'no_workspace' });
+  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+  if (!pitScanPinRateLimit(ip)) return res.status(429).json({ success: false, error: 'rate_limited' });
+  const pin = getWorkspacePitScanPin(req);
+  if (!pin) return res.json({ success: false, error: 'pit_scan_pin_not_set' });
+  if (!security.verifyPassword(req.body?.pin, pin)) {
+    return res.status(401).json({ success: false, error: 'bad_pin' });
+  }
+  req.session.pitScanUnlocked = { ...(req.session.pitScanUnlocked || {}), [pitScanUnlockKey(req)]: true };
+  return res.json({ success: true });
+});
+
+app.get('/api/pit-scan/status', (req, res) => {
+  if (missingIsolatedWorkspace(req)) return res.json({ success: false, error: 'no_workspace' });
+  const pin = getWorkspacePitScanPin(req);
+  const unlocked = req.session?.pitScanUnlocked || {};
+  return res.json({
+    success: true,
+    pinSet: Boolean(pin),
+    unlocked: Boolean(unlocked[pitScanUnlockKey(req)]),
+  });
+});
+
+app.get('/api/pit-scan/pits', requirePitScanAuth, (req, res) => {
+  if (missingIsolatedWorkspace(req)) return res.json({ success: false, error: 'no_workspace' });
+  const demo = demoStore.resolveWorkspace(req);
+  return res.json({ success: true, pitLines: demo ? demo.pitLines : pitLines });
+});
+
+app.post('/api/pit-scan/photo-scan', requirePitScanAuth, async (req, res) => {
+  if (missingIsolatedWorkspace(req)) return res.json({ success: false, error: 'no_workspace' });
+  const demo = demoStore.resolveWorkspace(req);
+  const currentLines = demo ? demo.pitLines : pitLines;
+  const { imageDataUrl } = req.body || {};
+  if (!imageDataUrl) return res.json({ success: false, error: 'missing_image' });
+
+  const lanes = Object.entries(currentLines || {}).map(([id, lane]) => ({
+    id,
+    name: lane.name || `Lane ${id}`,
+    karts: lane.karts || [],
+  }));
+
+  const scan = await scanPitPhoto({ imageDataUrl, lanes });
+  return res.json(scan);
+});
+
+app.post('/api/pit-scan/update-pits', requirePitScanAuth, (req, res) => {
+  if (missingIsolatedWorkspace(req)) return res.json({ success: false, error: 'no_workspace' });
+  const demo = demoStore.resolveWorkspace(req);
+  if (demo) {
+    demo.pitLines = demoStore.sanitizePitLines(req.body.newLines);
+    notifyWorkspace(req);
     return res.json({ success: true });
   }
   pitLines = req.body.newLines;
@@ -1054,7 +1336,7 @@ app.post('/api/install/setup', (req, res) => {
     store.trackProfile = trackProfile.normalizeTrackProfile({
       trackDisplayName: trackName || trackSlug,
     }, trackSlug);
-    if (adminPassword) store.levelSettings.editPassword = adminPassword;
+    if (adminPassword) store.levelSettings.editPassword = security.normalizeStoredPassword(adminPassword);
     demoStore.persistStore(store);
     if (!demoStore.isIsolatedTrack(trackSlug)) {
       saveTrackProfileToDb(trackSlug, store.trackProfile);
@@ -1103,7 +1385,13 @@ app.get('/api/bookings', (req, res) => {
 app.post('/api/bookings', (req, res) => {
   const demo = demoStore.resolveWorkspace(req);
   if (!demo) return res.json({ success: false, error: 'no_workspace' });
-  const result = demoStore.addBooking(demo, req.body || {});
+  const body = req.body || {};
+  if (body.preferredDate) {
+    const result = demoStore.addPublicBooking(demo, body);
+    if (result.success) notifyWorkspace(req);
+    return res.json(result);
+  }
+  const result = demoStore.addBooking(demo, body);
   if (result.success) notifyWorkspace(req);
   return res.json(result);
 });
@@ -1168,6 +1456,70 @@ app.post('/api/booking-settings', (req, res) => {
   const demo = demoStore.resolveWorkspace(req);
   if (!demo) return res.json({ success: false, error: 'no_workspace' });
   return res.json(demoStore.saveBookingSettings(demo, req.body || {}));
+});
+
+// ── Public track website embed (availability + booking + live timing config) ───
+
+function setPublicEmbedCors(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+}
+
+app.options('/api/public/track/:track/*', (req, res) => {
+  setPublicEmbedCors(res);
+  res.sendStatus(204);
+});
+
+app.get('/api/public/track/:track/embed-config', (req, res) => {
+  setPublicEmbedCors(res);
+  const store = demoStore.resolvePublicStore(req.params.track);
+  if (!store) return res.status(404).json({ success: false, error: 'track_not_found' });
+  return res.json(demoStore.getPublicEmbedConfig(store, req.params.track));
+});
+
+app.get('/api/public/track/:track/availability', (req, res) => {
+  setPublicEmbedCors(res);
+  const store = demoStore.resolvePublicStore(req.params.track);
+  if (!store) return res.status(404).json({ success: false, error: 'track_not_found' });
+  const settings = demoStore.getBookingSettings(store);
+  if (!settings.enabled && !settings.websiteEmbedEnabled) {
+    return res.json({
+      success: true,
+      bookingEnabled: false,
+      websiteEmbedEnabled: false,
+      days: [],
+    });
+  }
+  return res.json(demoStore.getPublicAvailability(
+    store,
+    req.query.from || null,
+    req.query.to || null,
+  ));
+});
+
+app.post('/api/public/track/:track/bookings', (req, res) => {
+  setPublicEmbedCors(res);
+  const store = demoStore.resolvePublicStore(req.params.track);
+  if (!store) return res.status(404).json({ success: false, error: 'track_not_found' });
+  const settings = demoStore.getBookingSettings(store);
+  if (!settings.enabled) {
+    return res.status(403).json({ success: false, error: 'bookings_disabled' });
+  }
+  const result = demoStore.addPublicBooking(store, req.body || {});
+  if (result.success) notifyWorkspace(req);
+  const status = result.success ? 200 : 400;
+  return res.status(status).json(result);
+});
+
+app.get('/api/availability', (req, res) => {
+  const demo = demoStore.resolveWorkspace(req);
+  if (!demo) return res.json({ success: false, error: 'no_workspace' });
+  return res.json(demoStore.getPublicAvailability(
+    demo,
+    req.query.from || null,
+    req.query.to || null,
+  ));
 });
 
 app.get('/api/results/list', (req, res) => {
@@ -1576,6 +1928,7 @@ app.get('/api/admin/level-settings', (req, res) => {
     proLapThreshold: settings.proLapThreshold,
     pitExitPosition: settings.pitExitPosition || 'bottom',
     hasPassword: Boolean(settings.editPassword),
+    hasPitScanPin: Boolean(settings.pitScanPin),
     licensed: isValidLicenseKey(settings.licenseKey),
   });
 });
@@ -1644,7 +1997,7 @@ app.post('/api/admin/track-setup', (req, res) => {
     if (typeof multipleKartTypes === 'boolean') profilePatch.multipleKartTypes = multipleKartTypes;
     if (Array.isArray(kartTypes)) profilePatch.kartTypes = kartTypes;
     demoStore.updateTrackProfile(demo, profilePatch);
-    if (editPassword) demo.levelSettings.editPassword = editPassword;
+    if (editPassword) demo.levelSettings.editPassword = security.normalizeStoredPassword(editPassword);
     demoStore.persistStore(demo);
     return res.json({
       success: true,
@@ -1656,7 +2009,7 @@ app.post('/api/admin/track-setup', (req, res) => {
     return res.json({ success: false, error: 'no_workspace' });
   }
   trackSetups[trackSlug] = { onboarded: true, kartNumbers: String(kartNumbers || '').trim() };
-  if (editPassword) levelSettings.editPassword = editPassword;
+  if (editPassword) levelSettings.editPassword = security.normalizeStoredPassword(editPassword);
   return res.json({ success: true, kartNumbers });
 });
 
@@ -1665,7 +2018,35 @@ app.post('/api/admin/verify-settings-password', (req, res) => {
   const demo = demoStore.resolveWorkspace(req);
   const settings = demo ? demo.levelSettings : levelSettings;
   if (!settings.editPassword) return res.json({ success: true });
-  return res.json({ success: req.body.password === settings.editPassword });
+  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+  if (!authRateLimit(ip)) return res.status(429).json({ success: false, error: 'rate_limited' });
+  return res.json({ success: security.verifyPassword(req.body.password, settings.editPassword) });
+});
+
+app.post('/api/admin/unlock', (req, res) => {
+  if (missingIsolatedWorkspace(req)) return res.json({ success: false, error: 'no_workspace' });
+  const stored = getWorkspaceEditPassword(req);
+  if (!stored) {
+    const install = installConfig.loadInstallConfig();
+    if (install?.workspaceId) req.session.adminUnlocked = install.workspaceId;
+    return res.json({ success: true });
+  }
+  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+  if (!authRateLimit(ip)) return res.status(429).json({ success: false, error: 'rate_limited' });
+  if (!security.verifyPassword(req.body?.password, stored)) {
+    return res.status(401).json({ success: false, error: 'bad_password' });
+  }
+  const install = installConfig.loadInstallConfig();
+  if (install?.workspaceId) req.session.adminUnlocked = install.workspaceId;
+  return res.json({ success: true });
+});
+
+app.get('/api/admin/auth-status', (req, res) => {
+  const required = adminWritePasswordRequired(req);
+  return res.json({
+    requiresPassword: required,
+    unlocked: !required || isAdminSessionUnlocked(req),
+  });
 });
 
 app.post('/api/admin/sync-queue/:trackSlug', (req, res) => {
@@ -1708,7 +2089,7 @@ app.post('/api/workspace/reset', (req, res) => {
 
 app.post('/api/admin/level-settings', (req, res) => {
   if (missingIsolatedWorkspace(req)) return res.json({ success: false, error: 'no_workspace' });
-  const { masterLapThreshold, proLapThreshold, editPassword, pitExitPosition } = req.body;
+  const { masterLapThreshold, proLapThreshold, editPassword, pitExitPosition, pitScanPin } = req.body;
   const demo = demoStore.resolveWorkspace(req);
   const settings = demo ? demo.levelSettings : levelSettings;
   if (masterLapThreshold) settings.masterLapThreshold = masterLapThreshold;
@@ -1720,7 +2101,13 @@ app.post('/api/admin/level-settings', (req, res) => {
     if (!isStrongPassword(editPassword)) {
       return res.json({ success: false, error: 'weak_password' });
     }
-    settings.editPassword = editPassword;
+    settings.editPassword = security.normalizeStoredPassword(editPassword);
+  }
+  if (pitScanPin) {
+    if (!/^\d{4,6}$/.test(pitScanPin)) {
+      return res.json({ success: false, error: 'weak_pin' });
+    }
+    settings.pitScanPin = security.normalizeStoredPassword(pitScanPin);
   }
   return res.json({ success: true });
 });
@@ -1737,9 +2124,11 @@ app.post('/api/admin/login/:trackName', (req, res) => {
     req.session.authenticatedTrack = trackName;
     return res.json({ success: true });
   }
-  const expected = levelSettings.editPassword || trackCredentials[trackName];
-  if (expected && expected === password) {
+  const expected = levelSettings.editPassword;
+  if (expected && security.verifyPassword(password, expected)) {
     req.session.authenticatedTrack = trackName;
+    const install = installConfig.loadInstallConfig();
+    if (install?.workspaceId) req.session.adminUnlocked = install.workspaceId;
     return res.json({ success: true });
   }
   res.status(401).json({ success: false, error: 'Password incorrect' });
@@ -1861,7 +2250,7 @@ app.post('/api/admin/update-driver-level', async (req, res) => {
   if (demo) {
     return res.json(demoStore.updateDriverLevel(demo, lookup, level, password));
   }
-  if (levelSettings.editPassword && password !== levelSettings.editPassword) {
+  if (levelSettings.editPassword && !security.verifyPassword(password, levelSettings.editPassword)) {
     return res.json({ success: false, error: 'bad_password' });
   }
   try {
