@@ -113,3 +113,7 @@
 .track-btn.names-rec { background: #b3151a; border-color: #b3151a; }
 
 .names-quick textarea { font: inherit; font-size: 16px; font-weight: 400; width: 100%; box-sizing: border-box; }
+
+.orbits-help { font-size: 13px; color: #475569; }
+.orbits-help summary { cursor: pointer; min-height: 32px; font-weight: 500; }
+.orbits-help ol { margin: 4px 0 0; padding-inline-start: 20px; display: grid; gap: 4px; }

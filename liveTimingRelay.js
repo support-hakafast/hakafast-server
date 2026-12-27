@@ -100,9 +100,10 @@ function applyRecord(event, session, rec, at) {
 
 /** Names prepared ahead go to the heat that starts. */
 function takeNextNames(event, session) {
-  if (!event.nextNames) return;
-  session.names = { ...session.names, ...event.nextNames };
-  delete event.nextNames;
+  const heat = event.queue?.shift();
+  if (!heat) return;
+  session.names = { ...session.names, ...heat.names };
+  if (heat.title) session.name = heat.title;
 }
 
 function cleanNames(input) {
@@ -396,7 +397,7 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
     // karts named before they crossed the line
     Object.entries(session?.names || {}).forEach(([kart, name]) => { if (!rows.some((r) => r.kart === kart)) rows.push({ kart, typed: name, auto: '' }); });
     rows.sort((a, b) => a.kart.localeCompare(b.kart, undefined, { numeric: true }));
-    return res.json({ success: true, key: found.owner ? event.editKey : '', sessionId: session?.id || '', sessions: event.sessions.map((s) => ({ id: s.id, name: s.name })), rows, next: event.nextNames || {} });
+    return res.json({ success: true, key: found.owner ? event.editKey : '', sessionId: session?.id || '', sessions: event.sessions.map((s) => ({ id: s.id, name: s.name })), rows, queue: event.queue || [] });
   });
 
   // a whole list at once: for the heat that is running, or waiting for the next one
@@ -406,7 +407,7 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
     if (!found) return undefined;
     const names = cleanNames(req.body.names);
     if (req.body.next) {
-      if (Object.keys(names).length) found.event.nextNames = names; else delete found.event.nextNames;
+      if (Object.keys(names).length) found.event.queue = [...(found.event.queue || []), { title: '', names }].slice(0, 40);
     } else {
       const session = found.event.sessions.find((s) => s.id === req.body.sessionId);
       if (!session) return res.status(400).json({ success: false, error: 'invalid' });
@@ -414,6 +415,18 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
     }
     touch(found.championship, found.event);
     return res.json({ success: true, count: Object.keys(names).length });
+  });
+
+  // the whole day ahead: each new heat takes the next entry
+  app.put('/api/names/:eventId/queue', async (req, res) => {
+    await Promise.all([loaded, accounts.ready]);
+    const found = namesAccess(req, res, req.body?.key);
+    if (!found) return undefined;
+    found.event.queue = (Array.isArray(req.body.heats) ? req.body.heats : []).slice(0, 40)
+      .map((h) => ({ title: text(h?.title).slice(0, 60), names: cleanNames(h?.names) }))
+      .filter((h) => Object.keys(h.names).length);
+    touch(found.championship, found.event);
+    return res.json({ success: true, count: found.event.queue.length });
   });
 
   app.put('/api/names/:eventId', async (req, res) => {

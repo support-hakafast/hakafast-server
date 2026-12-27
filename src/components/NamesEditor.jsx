@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import HeatSchedule from './HeatSchedule.jsx';
 import HakafastLogo from './HakafastLogo.jsx';
 import '../assets/Relay.css';
 import '../assets/ChampionshipPage.css';
@@ -93,9 +94,20 @@ export default function NamesEditor() {
     if (!Object.keys(names).length) { setNote('לא זוהו שמות. כתבו בכל שורה מספר קארט ושם'); return; }
     const res = await fetch(`/api/names/${eventId}/list`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, sessionId, next, names }) }).catch(() => null);
     if (!res?.ok) { setNote('הרשימה לא נשמרה. בדקו חיבור'); return; }
-    setNote(`${Object.keys(names).length} שמות ${next ? 'ממתינים למקצה הבא' : 'עודכנו במקצה הזה'}`);
+    setNote(`${Object.keys(names).length} שמות ${next ? 'נוספו לתור' : 'עודכנו במקצה הזה'}`);
     setList('');
     load();
+  };
+
+  const put = async (path, body, message) => {
+    const res = await fetch(`/api/names/${eventId}/${path}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, ...body }) }).catch(() => null);
+    setNote(res?.ok ? message : 'לא נשמר. בדקו חיבור');
+    if (res?.ok) load();
+    return Boolean(res?.ok);
+  };
+  const saveQueue = (heats) => put('queue', { heats }, `${heats.length} מקצים ממתינים`);
+  const useNow = async (index) => {
+    if (await put('list', { sessionId, next: false, names: data.queue[index].names }, 'השמות נכנסו למקצה הזה')) saveQueue(data.queue.filter((_, i) => i !== index));
   };
 
   const editLink = data?.key ? `${window.location.origin}/names/${eventId}#${data.key}` : '';
@@ -122,19 +134,18 @@ export default function NamesEditor() {
       )}
       <p className="names-note" role="status">{note}</p>
 
+      {data && <HeatSchedule queue={data.queue || []} onSave={saveQueue} onUseNow={useNow} />}
+
       {data && (
         <section className="live-card">
-          <h4>רשימה שלמה</h4>
+          <h4>רשימה למקצה אחד</h4>
           <label className="names-quick">שורה לכל נהג, אפשר להדביק מוואטסאפ או מאקסל
             <textarea rows={5} dir="auto" value={list} onChange={(e) => setList(e.target.value)} placeholder={'7 יוסי כהן\n12 דנה לוי'} />
           </label>
           <div className="live-row">
-            <button type="button" className="track-btn" disabled={!list.trim()} onClick={() => saveList(true)}>למקצה הבא</button>
+            <button type="button" className="track-btn" disabled={!list.trim()} onClick={() => saveList(true)}>הוספה לתור</button>
             <button type="button" className="track-btn quiet" disabled={!list.trim()} onClick={() => saveList(false)}>למקצה הזה</button>
           </div>
-          {Object.keys(data.next || {}).length > 0 && (
-            <p>ממתינים למקצה הבא: <bdi>{Object.entries(data.next).map(([k, n]) => `${k} ${n}`).join(', ')}</bdi></p>
-          )}
         </section>
       )}
 

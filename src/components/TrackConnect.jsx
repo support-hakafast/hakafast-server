@@ -81,6 +81,19 @@ export default function TrackConnect({ lang, eventId, liveName, lastDataAt, onSt
               <p>{x.remote}</p>
               <a className="track-btn" href={`/api/quick/connect/${eventId}`} download>{x.download}</a>
               <p>{x.warn}</p>
+              {lang === 'he' && (
+                <details className="orbits-help">
+                <summary>החלון השחור לא מוצא את Orbits?</summary>
+                <ol>
+                  <li>ב-Orbits פותחים את הלשונית Distribution</li>
+                  <li>לוחצים Scoreboard Settings ומסמנים Enable Scoreboard Feed</li>
+                  <li>רושמים את מספר הפורט שמופיע שם (לרוב 50000)</li>
+                  <li>במחשב ה-Orbits: מקש Windows, כותבים cmd, ואז ipconfig. רושמים את IPv4 Address</li>
+                  <li>בחלון השחור מקלידים את הכתובת ואת הפורט, ולוחצים Enter</li>
+                  <li>עדיין לא? בדקו ששני המחשבים באותו Wi-Fi או כבל רשת</li>
+                </ol>
+              </details>
+              )}
             </>
           ) : connection ? (
             <>

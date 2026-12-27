@@ -66,6 +66,17 @@ export default function QuickTest() {
               <p>במחשב Windows שנמצא ברשת של המסלול (גם מחשב ה-Orbits עצמו) מורידים ולוחצים פעמיים. לא מתקינים כלום. צריך אינטרנט, אפשר נקודה חמה מהטלפון</p>
               <a className="track-btn" href={`/api/quick/connect/${current.eventId}`} download>הורדת קובץ החיבור</a>
               <p>אם Windows מזהיר: "מידע נוסף" ואז "הפעל בכל זאת". הקובץ אישי, לא לשתף</p>
+              <details className="orbits-help">
+                <summary>החלון השחור לא מוצא את Orbits?</summary>
+                <ol>
+                  <li>ב-Orbits פותחים את הלשונית Distribution</li>
+                  <li>לוחצים Scoreboard Settings ומסמנים Enable Scoreboard Feed</li>
+                  <li>רושמים את מספר הפורט שמופיע שם (לרוב 50000)</li>
+                  <li>במחשב ה-Orbits: מקש Windows, כותבים cmd, ואז ipconfig. רושמים את IPv4 Address</li>
+                  <li>בחלון השחור מקלידים את הכתובת ואת הפורט, ולוחצים Enter</li>
+                  <li>עדיין לא? בדקו ששני המחשבים באותו Wi-Fi או כבל רשת</li>
+                </ol>
+              </details>
             </li>
             <li className={flowing ? 'done' : ''}>
               <h5>נתונים מהמסלול</h5>

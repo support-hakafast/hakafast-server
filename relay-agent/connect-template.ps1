@@ -37,7 +37,10 @@ Write-Host "Looking for Orbits..."
 $found = Find-Orbits
 if ($found) { $ip = $found.Ip; $port = $found.Port }
 else {
-  Write-Host "Orbits was not found automatically. Check that the scoreboard feed is enabled."
+  Write-Host "Orbits was not found automatically."
+  Write-Host "1. In Orbits: Distribution > Scoreboard Settings > tick Enable Scoreboard Feed. Note the port."
+  Write-Host "2. On the Orbits computer: open cmd, type ipconfig, note the IPv4 Address."
+  Write-Host "3. Type both below. Still failing? Both computers must be on the same network."
   $ip = Read-Host "IP of the Orbits computer"
   $port = Read-Host "Port (Enter = 50000)"; if (-not $port) { $port = 50000 }
 }
