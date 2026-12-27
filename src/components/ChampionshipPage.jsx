@@ -4,6 +4,8 @@ import { useLanguage } from '../i18n/LanguageContext.jsx';
 import HakafastLogo from './HakafastLogo.jsx';
 import LanguageSwitcher from './LanguageSwitcher.jsx';
 import ProRaceEventModal from './ProRaceEventModal.jsx';
+import RoundLivePanel from './RoundLivePanel.jsx';
+import AccountGate, { ACCOUNT_TEXT, useAccount } from './AccountGate.jsx';
 import {
   createChampionship,
   createRound,
@@ -31,17 +33,6 @@ function downloadTextFile(filename, content) {
   URL.revokeObjectURL(url);
 }
 
-function sessionKey(id) { return `hf_champ_auth_${id}`; }
-function sessionPwKey(id) { return `hf_champ_pw_${id}`; }
-function readSession(id) { try { return sessionStorage.getItem(sessionKey(id)) === 'true'; } catch { return false; } }
-function readSessionPw(id) { try { return sessionStorage.getItem(sessionPwKey(id)) || ''; } catch { return ''; } }
-function writeSession(id, v, pw) {
-  try {
-    sessionStorage.setItem(sessionKey(id), v ? 'true' : '');
-    if (pw) sessionStorage.setItem(sessionPwKey(id), pw);
-  } catch {}
-}
-
 // ── Venue list editor (in championship settings) ──────────────────────────────
 function VenuesEditor({ venues, onChange, t }) {
   const [newName, setNewName] = useState('');
@@ -61,7 +52,7 @@ function VenuesEditor({ venues, onChange, t }) {
   return (
     <div className="cp-venues-editor">
       <div className="cp-section-label" style={{ marginBottom: '0.4rem' }}>
-        📍 {t('champ_venues_label')}
+        {t('champ_venues_label')}
         <span style={{ fontWeight: 400, fontSize: '0.78em', marginInlineStart: '0.5rem', opacity: 0.7 }}>{t('champ_venues_hint')}</span>
       </div>
       {venues.length === 0 && <p className="cp-empty" style={{ marginBottom: '0.4rem' }}>{t('champ_venues_empty')}</p>}
@@ -194,10 +185,10 @@ function collectKnownParticipants(championship) {
 }
 
 const SESSION_TYPE_KEYS = [
-  { key: 'practice', tKey: 'champ_session_type_practice', emoji: '🔄' },
-  { key: 'qualifying', tKey: 'champ_session_type_qualifying', emoji: '⏱' },
-  { key: 'race', tKey: 'champ_session_type_race', emoji: '🏁' },
-  { key: 'ironcut', tKey: 'champ_session_type_ironcut', emoji: '⏳' },
+  { key: 'practice', tKey: 'champ_session_type_practice' },
+  { key: 'qualifying', tKey: 'champ_session_type_qualifying' },
+  { key: 'race', tKey: 'champ_session_type_race' },
+  { key: 'ironcut', tKey: 'champ_session_type_ironcut' },
 ];
 // Resolved with actual labels at render time (needs t)
 const SESSION_TYPES = SESSION_TYPE_KEYS; // kept for backward compat — use tKey
@@ -233,7 +224,7 @@ function SessionsEditor({ sessions, onChange, roundDate, isMultiDay, championshi
 
   return (
     <div className="cp-sessions-editor">
-      <div className="cp-section-label" style={{ marginBottom: '0.4rem' }}>📋 {t('champ_session_label')}</div>
+      <div className="cp-section-label" style={{ marginBottom: '0.4rem' }}>{t('champ_session_label')}</div>
       {sessions.length === 0 && (
         <p className="cp-empty" style={{ marginBottom: '0.4rem' }}>{t('champ_session_empty')}</p>
       )}
@@ -246,7 +237,7 @@ function SessionsEditor({ sessions, onChange, roundDate, isMultiDay, championshi
           <div key={s.id} className="cp-session-row">
             <div className="cp-session-row-top">
               <select value={s.type} onChange={(e) => updateSession(i, { type: e.target.value })} className="cp-session-type-sel">
-                {SESSION_TYPE_KEYS.map((x) => <option key={x.key} value={x.key}>{x.emoji} {t(x.tKey)}</option>)}
+                {SESSION_TYPE_KEYS.map((x) => <option key={x.key} value={x.key}>{t(x.tKey)}</option>)}
               </select>
               <input type="text" dir="auto" value={s.label} onChange={(e) => updateSession(i, { label: e.target.value })}
                 placeholder={t(typeInfo.tKey)} className="cp-session-label-input" />
@@ -300,8 +291,7 @@ function SessionsEditor({ sessions, onChange, roundDate, isMultiDay, championshi
                 <div className="cp-session-breaks">
                   {(s.breaks || []).map((brk, bi) => (
                     <div key={bi} className="cp-session-break-row">
-                      <span className="cp-break-label-icon">☕</span>
-                      <input type="text" dir="auto" value={brk.label || ''} placeholder={t('champ_break_label_ph')}
+                                            <input type="text" dir="auto" value={brk.label || ''} placeholder={t('champ_break_label_ph')}
                         onChange={(e) => { const nb = [...(s.breaks || [])]; nb[bi] = { ...nb[bi], label: e.target.value }; updateSession(i, { breaks: nb }); }}
                         className="cp-session-label-input" />
                       <input type="time" value={brk.startTime || ''}
@@ -317,7 +307,7 @@ function SessionsEditor({ sessions, onChange, roundDate, isMultiDay, championshi
                   ))}
                   <button type="button" className="cp-session-add-chip"
                     onClick={() => updateSession(i, { breaks: [...(s.breaks || []), { label: '', startTime: '', endTime: '' }] })}>
-                    ☕ {t('champ_break_add')}
+                    {t('champ_break_add')}
                   </button>
                 </div>
               </div>
@@ -352,7 +342,7 @@ function SessionsEditor({ sessions, onChange, roundDate, isMultiDay, championshi
             <div className="cp-session-row-opts">
               <label className="cp-session-opt">
                 <input type="checkbox" checked={Boolean(s.kartTransporter)} onChange={(e) => updateSession(i, { kartTransporter: e.target.checked })} />
-                <span>🔄 {t('champ_session_kart_transporter')}</span>
+                <span>{t('champ_session_kart_transporter')}</span>
               </label>
               {(s.type === 'race' || s.type === 'qualifying') && (
                 <label className="cp-session-opt">
@@ -372,7 +362,7 @@ function SessionsEditor({ sessions, onChange, roundDate, isMultiDay, championshi
       <div className="cp-sessions-add-row">
         {SESSION_TYPE_KEYS.map((x) => (
           <button key={x.key} type="button" className="cp-session-add-chip" onClick={() => addSession(x.key)}>
-            {x.emoji} {t(x.tKey)}
+            {t(x.tKey)}
           </button>
         ))}
       </div>
@@ -472,7 +462,7 @@ function RoundWizard({ championship, onFinish, onSkip, t }) {
           </label>
           <label className="cp-multiday-check">
             <input type="checkbox" checked={isMultiDay} onChange={(e) => { setIsMultiDay(e.target.checked); if (!e.target.checked) setEndDate(''); }} />
-            <span>📅 {t('champ_round_multiday')}</span>
+            <span>{t('champ_round_multiday')}</span>
           </label>
           {isMultiDay && (
             <label className="cp-field">
@@ -522,19 +512,18 @@ function RoundWizard({ championship, onFinish, onSkip, t }) {
           <h3 className="cp-wizard-q">{t('champ_wizard_q_sessions')}</h3>
           <div className="cp-wizard-session-picks">
             {[
-              { key: 'practice', emoji: '🔄', tKey: 'champ_session_type_practice' },
-              { key: 'qualifying', emoji: '⏱', tKey: 'champ_session_type_qualifying' },
-              { key: 'race', emoji: '🏁', tKey: 'champ_session_type_race' },
-            ].map(({ key, emoji, tKey }) => (
+              { key: 'practice', tKey: 'champ_session_type_practice' },
+              { key: 'qualifying', tKey: 'champ_session_type_qualifying' },
+              { key: 'race', tKey: 'champ_session_type_race' },
+            ].map(({ key, tKey }) => (
               <label key={key} className={`cp-wizard-session-pick${sessionTypes[key] ? ' is-on' : ''}`}>
                 <input type="checkbox" checked={Boolean(sessionTypes[key])} onChange={() => toggleType(key)} />
-                <span>{emoji} {t(tKey)}</span>
+                <span>{t(tKey)}</span>
               </label>
             ))}
           </div>
           <div className="cp-ai-format-block" style={{ marginTop: '0.75rem' }}>
             <label className="cp-ai-format-label">
-              <span className="cp-ai-format-icon">🤖</span>
               <span>{t('champ_ai_format_label')}</span>
             </label>
             <textarea dir="auto" value={aiFormatNotes} onChange={(e) => setAiFormatNotes(e.target.value)}
@@ -550,9 +539,9 @@ function RoundWizard({ championship, onFinish, onSkip, t }) {
             <li><strong>{t('champ_round_label')}:</strong> {label || '—'}</li>
             <li><strong>{t('champ_round_date_start')}:</strong> {date || '—'}{isMultiDay && endDate ? ` → ${endDate}` : ''}</li>
             <li><strong>{t('champ_round_track')}:</strong> {trackSlug || '—'}</li>
-            <li><strong>{t('champ_racetype_label')}:</strong> {raceType}</li>
+            <li><strong>{t('champ_racetype_label')}:</strong> {t(`champ_racetype_${raceType.replaceAll('-', '_')}`)}</li>
             {maxKarts && <li><strong>{t('champ_round_max_karts')}:</strong> {maxKarts}</li>}
-            <li><strong>{t('champ_session_label')}:</strong> {Object.entries(sessionTypes).filter(([, v]) => v).map(([k]) => k).join(', ') || '—'}</li>
+            <li><strong>{t('champ_session_label')}:</strong> {Object.entries(sessionTypes).filter(([, v]) => v).map(([k]) => t(`champ_session_type_${k}`)).join(', ') || '—'}</li>
           </ul>
         </div>
       )}
@@ -582,7 +571,7 @@ function RoundEditor({ round, championship, heatHistory, onSave, onCancel, t }) 
   const [trackSlug, setTrackSlug] = useState(round.trackSlug || '');
   const [isOfficial, setIsOfficial] = useState(round.isOfficial !== false);
   const [showUnofficialConfirm, setShowUnofficialConfirm] = useState(false);
-  const [showWizard, setShowWizard] = useState(!round.id);
+  const [showWizard, setShowWizard] = useState(!round.date && !round.sessions?.length && !round.results?.length);
   const [raceType, setRaceType] = useState(round.raceType || 'sprint');
   const [divisionId, setDivisionId] = useState(round.divisionId || null);
   const [sessions, setSessions] = useState(round.sessions || []);
@@ -685,7 +674,7 @@ function RoundEditor({ round, championship, heatHistory, onSave, onCancel, t }) 
           <span style={{ opacity: 0 }}>x</span>
           <label className="cp-multiday-check">
             <input type="checkbox" checked={isMultiDay} onChange={(e) => { setIsMultiDay(e.target.checked); if (!e.target.checked) setEndDate(''); }} />
-            <span>📅 {t('champ_round_multiday')}</span>
+            <span>{t('champ_round_multiday')}</span>
           </label>
         </label>
         {isMultiDay && (
@@ -723,7 +712,6 @@ function RoundEditor({ round, championship, heatHistory, onSave, onCancel, t }) 
 
       <div className="cp-ai-format-block">
         <label className="cp-ai-format-label">
-          <span className="cp-ai-format-icon">🤖</span>
           <span>{t('champ_ai_format_label')}</span>
         </label>
         <textarea
@@ -765,7 +753,7 @@ function RoundEditor({ round, championship, heatHistory, onSave, onCancel, t }) 
               else setIsOfficial(true);
             }}
           />
-          <span>{isOfficial ? '🏅' : '⚠'} {isOfficial ? t('champ_round_is_official') : t('champ_round_is_unofficial')}</span>
+          <span>{isOfficial ? t('champ_round_is_official') : t('champ_round_is_unofficial')}</span>
         </label>
         {!isOfficial && <span className="cp-unofficial-inline">{t('champ_unofficial_note')}</span>}
       </div>
@@ -773,7 +761,6 @@ function RoundEditor({ round, championship, heatHistory, onSave, onCancel, t }) 
       {showUnofficialConfirm && (
         <div className="cp-modal-overlay">
           <div className="cp-confirm-modal">
-            <div className="cp-confirm-modal-icon">⚠</div>
             <h3 className="cp-confirm-modal-title">{t('champ_unofficial_confirm_title')}</h3>
             <p className="cp-confirm-modal-body">{t('champ_unofficial_confirm_body')}</p>
             <div className="cp-confirm-modal-actions">
@@ -804,10 +791,10 @@ function RoundEditor({ round, championship, heatHistory, onSave, onCancel, t }) 
         </div>
 
         {!date && (
-          <p className="cp-results-lock-msg">📅 {t('champ_results_set_date_first')}</p>
+          <p className="cp-results-lock-msg">{t('champ_results_set_date_first')}</p>
         )}
         {date && !resultsUnlocked && (
-          <p className="cp-results-lock-msg">🔒 {t('champ_results_locked_until_after')}</p>
+          <p className="cp-results-lock-msg">{t('champ_results_locked_until_after')}</p>
         )}
 
         {resultsUnlocked && (
@@ -910,7 +897,7 @@ function StandingsTable({ championship, showAllRounds, t }) {
               <th>{t('champ_col_wins')}</th>
               {rounds.map((r, i) => (
                 <th key={i} className="cp-round-th" title={r.date || ''}>
-                  {r.isOfficial ? '🏅' : ''}{r.label ? r.label.replace(/\s*[–-].*$/, '').trim() : `R${i + 1}`}
+                  {r.label ? r.label.replace(/\s*[–-].*$/, '').trim() : `R${i + 1}`}
                 </th>
               ))}
             </tr>
@@ -937,62 +924,42 @@ function StandingsTable({ championship, showAllRounds, t }) {
   );
 }
 
-// ── Login modal (shown when championship has a password) ──────────────────────
-function LoginModal({ championship, onUnlock, onClose, t }) {
-  const [pwd, setPwd] = useState('');
-  const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(false);
+// ── Main Page ─────────────────────────────────────────────────────────────────
+export default function ChampionshipPage() {
+  return <AccountGate><Championships /></AccountGate>;
+}
 
-  async function tryLogin() {
-    if (!pwd.trim()) return;
-    setLoading(true); setError(false);
-    try {
-      const res = await fetch(`/api/championships/${championship.id}/verify-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: pwd }),
-      });
-      const data = await res.json();
-      if (data.success) { writeSession(championship.id, true, pwd); onUnlock(pwd); }
-      else setError(true);
-    } catch { setError(true); }
-    finally { setLoading(false); }
+/** Moves a championship from before accounts into the signed-in organizer's account. */
+function ClaimForm({ onDone }) {
+  const { lang } = useLanguage();
+  const x = ACCOUNT_TEXT[lang] || ACCOUNT_TEXT.he;
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [message, setMessage] = useState('');
+  async function submit(e) {
+    e.preventDefault();
+    const res = await fetch('/api/championships/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password }) });
+    const data = await res.json().catch(() => ({}));
+    setMessage(data.success ? '' : x.claimFail);
+    if (data.success) { setName(''); setPassword(''); onDone(); }
   }
-
   return (
-    <div className="cp-modal-overlay" onClick={onClose}>
-      <div className="cp-login-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="cp-login-modal-header">
-          <div className="cp-login-modal-icon">🔒</div>
-          <div>
-            <h3 className="cp-login-modal-title">{t('champ_editor_login')}</h3>
-            <p className="cp-login-modal-sub">{championship.name}</p>
-          </div>
-        </div>
-        <input
-          type="password"
-          className="cp-login-input"
-          value={pwd}
-          onChange={(e) => setPwd(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') tryLogin(); }}
-          placeholder={t('champ_editor_password_ph')}
-          autoFocus
-        />
-        {error && <p className="cp-login-error">{t('champ_editor_wrong_pw')}</p>}
-        <div className="cp-login-modal-footer">
-          <button type="button" className="cp-btn-ghost" onClick={onClose}>{t('champ_cancel')}</button>
-          <button type="button" className="cp-btn-primary" onClick={tryLogin} disabled={loading || !pwd.trim()}>
-            {loading ? '…' : t('champ_editor_unlock')}
-          </button>
-        </div>
-      </div>
-    </div>
+    <details className="cp-claim">
+      <summary>{x.claim}</summary>
+      <form className="live-row" onSubmit={submit}>
+        <input type="text" dir="auto" value={name} onChange={(e) => setName(e.target.value)} placeholder={x.claimName} required />
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={x.claimPassword} required />
+        <button type="submit" className="cp-tool-btn">{x.claimBtn}</button>
+      </form>
+      {message && <p className="account-error" role="alert">{message}</p>}
+    </details>
   );
 }
 
-// ── Main Page ─────────────────────────────────────────────────────────────────
-export default function ChampionshipPage() {
-  const { t } = useLanguage();
+function Championships() {
+  const { t, lang } = useLanguage();
+  const account = useAccount();
+  const isEditor = true; // the server only ever returns championships this organizer owns
   const { trackName } = useParams();
   const trackSlug = trackName || null;
 
@@ -1000,7 +967,6 @@ export default function ChampionshipPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState(null);
-  const [isEditor, setIsEditor] = useState(false);
   const [view, setView] = useState('list');
   const [activeTab, setActiveTab] = useState('rounds');
   const [editingRound, setEditingRound] = useState(null);
@@ -1008,19 +974,16 @@ export default function ChampionshipPage() {
   const [showAllRounds, setShowAllRounds] = useState(false);
   const [planningRoundIndex, setPlanningRoundIndex] = useState(null);
   const [planSaving, setPlanSaving] = useState(false);
-  const [showLoginModal, setShowLoginModal] = useState(false);
 
   // Create form
   const [name, setName] = useState('');
   const [scope, setScope] = useState('singular'); // 'singular' | 'multi-league'
   const [pointsTable, setPointsTable] = useState([...DEFAULT_POINTS_TABLES.karting]);
-  const [newChampPassword, setNewChampPassword] = useState('');
   const [newVenues, setNewVenues] = useState([]);
 
   // Settings form
   const [settingsName, setSettingsName] = useState('');
   const [settingsPoints, setSettingsPoints] = useState([...DEFAULT_POINTS_TABLES.karting]);
-  const [settingsPassword, setSettingsPassword] = useState('');
   const [settingsVenues, setSettingsVenues] = useState([]);
 
   // Collapsible rounds
@@ -1053,42 +1016,39 @@ export default function ChampionshipPage() {
     } catch { /* ignore */ }
   }
 
-  async function persist(championship, password) {
+  async function persist(championship) {
     setSaving(true);
     try {
       const res = await fetch('/api/championships', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ championship, password }),
+        body: JSON.stringify({ championship }),
       });
-      const data = await res.json();
-      if (!data.success) window.alert(t('champ_editor_wrong_pw'));
-      // Remember a new or changed password for the following saves.
-      else if (championship.adminPassword) writeSession(championship.id, true, championship.adminPassword);
-    } catch { /* ignore */ } finally { setSaving(false); }
+      if (res.status === 401) account.logout();
+    } catch { /* offline */ } finally { setSaving(false); }
   }
 
   async function handleCreate() {
     if (!name.trim()) return;
-    const c = createChampionship({ name: name.trim(), scope, pointsTable, adminPassword: newChampPassword });
+    const c = createChampionship({ name: name.trim(), scope, pointsTable });
     c.venues = newVenues;
-    await persist(c, '');
+    await persist(c);
     await loadChampionships();
-    openDetail({ ...c, hasPassword: Boolean(newChampPassword) }, true);
-    setName(''); setNewChampPassword(''); setScope('singular'); setNewVenues([]);
+    openDetail(c);
+    setName(''); setScope('singular'); setNewVenues([]);
   }
 
-  function openDetail(c, asEditor = false) {
-    const editor = asEditor || readSession(c.id) || !c.hasPassword;
+  function openDetail(c) {
     setSelected(c);
-    setIsEditor(editor);
     setSettingsName(c.name);
     setSettingsPoints([...c.pointsTable]);
-    setSettingsPassword(readSessionPw(c.id));
     setSettingsVenues([...(c.venues || [])]);
     setActiveTab('rounds');
     setEditingRound(null);
-    setExpandedRound(null);
+    const today = new Date().toISOString().slice(0, 10);
+    const next = (c.rounds || []).findIndex((r) => !r.date || (r.endDate || r.date) >= today);
+    const wide = window.matchMedia('(min-width: 768px)').matches;
+    setExpandedRound(wide && c.rounds?.length ? (next >= 0 ? next : c.rounds.length - 1) : null);
     setPlanningRoundIndex(null);
     setView('detail');
   }
@@ -1097,17 +1057,15 @@ export default function ChampionshipPage() {
     const updated = { ...selected, ...patch, updatedAt: Date.now() };
     setSelected(updated);
     setChampionships((prev) => prev.map((c) => c.id === updated.id ? updated : c));
-    persist(updated, readSessionPw(selected.id));
+    persist(updated);
   }
 
   async function deleteChampionship(id) {
     const res = await fetch(`/api/championships/${id}`, {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: readSessionPw(id) }),
     });
     const data = await res.json();
-    if (!data.success) { window.alert(t('champ_editor_wrong_pw')); return; }
+    if (!data.success) return;
     setChampionships((prev) => prev.filter((x) => x.id !== id));
     if (selected?.id === id) { setView('list'); setSelected(null); }
   }
@@ -1123,7 +1081,6 @@ export default function ChampionshipPage() {
     const rounds = (selected.rounds || []).map((r, i) => i === ri ? updatedRound : r);
     updateSelected({ rounds });
     setEditingRound(null);
-    setExpandedRound(null);
   }
 
   function deleteRound(ri) {
@@ -1164,7 +1121,6 @@ export default function ChampionshipPage() {
     });
     updateSelected({ divisions });
     setEditingDivRound(null);
-    setExpandedDivRound(null);
   }
 
   function deleteDivRound(divId, ri) {
@@ -1177,7 +1133,6 @@ export default function ChampionshipPage() {
 
   function saveSettings() {
     const patch = { name: settingsName.trim(), pointsTable: settingsPoints, venues: settingsVenues };
-    if (settingsPassword) patch.adminPassword = settingsPassword;
     updateSelected(patch);
   }
 
@@ -1207,30 +1162,21 @@ export default function ChampionshipPage() {
         </div>
       )}
 
-      {/* Login modal */}
-      {showLoginModal && selected && (
-        <LoginModal
-          championship={selected}
-          t={t}
-          onUnlock={(pw) => { setIsEditor(true); setShowLoginModal(false); if (pw) setSettingsPassword(pw); }}
-          onClose={() => setShowLoginModal(false)}
-        />
-      )}
-
       {/* ── Header ── */}
       <header className="cp-header">
         <div className="cp-header-brand">
           <HakafastLogo to="/" className="cp-header-logo" />
-          <span className="cp-header-title">🏆 {t('admin_championship')}</span>
+          <span className="cp-header-title">{t('admin_championship')}</span>
         </div>
         <nav className="cp-header-nav">
           {view !== 'list' && (
             <button type="button" className="cp-nav-btn"
               onClick={() => { setView('list'); setSelected(null); setEditingRound(null); setPlanningRoundIndex(null); }}>
-              ← {t('champ_back_all')}
+              {t('champ_back_all')}
             </button>
           )}
           <Link to={adminLink} className="cp-nav-btn">{t('champ_back_admin')}</Link>
+          <button type="button" className="cp-nav-btn" onClick={account.logout} title={account.user.email}>{(ACCOUNT_TEXT[lang] || ACCOUNT_TEXT.he).logout}</button>
           <LanguageSwitcher />
         </nav>
       </header>
@@ -1259,7 +1205,6 @@ export default function ChampionshipPage() {
 
             {!loading && championships.length === 0 && (
               <div className="cp-onboarding">
-                <div className="cp-onboarding-icon">🏆</div>
                 <h2 className="cp-onboarding-title">{t('champ_list_empty_title')}</h2>
                 <p className="cp-onboarding-desc">{t('champ_list_empty_desc')}</p>
                 <button type="button" className="cp-btn-primary" onClick={() => setView('create')}>
@@ -1267,6 +1212,8 @@ export default function ChampionshipPage() {
                 </button>
               </div>
             )}
+
+            <ClaimForm onDone={loadChampionships} />
 
             <div className="cp-cards-grid">
               {championships.map((c) => {
@@ -1279,10 +1226,9 @@ export default function ChampionshipPage() {
                     <div className="cp-card-top">
                       <div className="cp-card-title-row">
                         <h3 className="cp-card-name">{c.name}</h3>
-                        {c.hasPassword && <span className="cp-card-lock" title={t('champ_lock_icon')}>🔒</span>}
-                      </div>
+                                              </div>
                       <div className="cp-card-badges">
-                        {official > 0 && <span className="cp-official-pill">🏅 {official} {t('champ_official_plural')}</span>}
+                        {official > 0 && <span className="cp-official-pill">{official} {t('champ_official_plural')}</span>}
                         {c.scope === 'multi-league' && <span className="cp-scope-badge cp-scope-multi">{t('champ_scope_multi')}</span>}
                         <span className="cp-card-round-count">{c.rounds?.length || 0} {t('champ_tab_rounds')}</span>
                       </div>
@@ -1301,7 +1247,7 @@ export default function ChampionshipPage() {
                     </div>
                     <div className="cp-card-footer">
                       <span className="cp-card-cta">
-                        {t('champ_rounds_count', { count: c.rounds?.length || 0 })} →
+                        {t('champ_rounds_count', { count: c.rounds?.length || 0 })}
                       </span>
                     </div>
                   </div>
@@ -1316,7 +1262,7 @@ export default function ChampionshipPage() {
           <div className="cp-create-view">
             <div className="cp-section-header">
               <h2 className="cp-section-title">{t('champ_create_title')}</h2>
-              <button type="button" className="cp-nav-btn" onClick={() => setView('list')}>← {t('champ_back_all')}</button>
+              <button type="button" className="cp-nav-btn" onClick={() => setView('list')}>{t('champ_back_all')}</button>
             </div>
 
             <div className="cp-form-card">
@@ -1350,15 +1296,6 @@ export default function ChampionshipPage() {
 
               <VenuesEditor venues={newVenues} onChange={setNewVenues} t={t} />
 
-              <div className="cp-divider" />
-
-              <label className="cp-field">
-                <span>🔒 {t('champ_admin_password_label')}</span>
-                <input type="password" value={newChampPassword} onChange={(e) => setNewChampPassword(e.target.value)}
-                  placeholder={t('champ_admin_password_ph')} />
-              </label>
-              <p className="cp-hint">{t('champ_admin_password_hint')}</p>
-
               <div className="cp-form-footer">
                 <button type="button" className="cp-btn-ghost" onClick={() => setView('list')}>{t('champ_cancel')}</button>
                 <button type="button" className="cp-btn-primary" onClick={handleCreate} disabled={!name.trim()}>
@@ -1378,19 +1315,12 @@ export default function ChampionshipPage() {
               <div className="cp-detail-hero-left">
                 <div className="cp-detail-title-row">
                   <h2 className="cp-detail-title">{selected.name}</h2>
-                  {officialRoundCount > 0 && <span className="cp-official-pill">🏅 {officialRoundCount} {t('champ_official_plural')}</span>}
+                  {officialRoundCount > 0 && <span className="cp-official-pill">{officialRoundCount} {t('champ_official_plural')}</span>}
                   {selected.scope === 'multi-league' && <span className="cp-scope-badge cp-scope-multi">{t('champ_scope_multi')}</span>}
                 </div>
               </div>
               <div className="cp-detail-hero-right">
                 {saving && <span className="cp-saving-badge">{t('champ_saving')}</span>}
-                {isEditor ? (
-                  <span className="cp-editor-badge">✏ {t('champ_editor_mode')}</span>
-                ) : selected.hasPassword ? (
-                  <button type="button" className="cp-unlock-btn" onClick={() => setShowLoginModal(true)}>
-                    🔒 {t('champ_editor_login')}
-                  </button>
-                ) : null}
               </div>
             </div>
 
@@ -1422,7 +1352,7 @@ export default function ChampionshipPage() {
                       className={`cp-division-pill${activeDivisionId === null ? ' is-active' : ''}`}
                       onClick={() => { setActiveDivisionId(null); setExpandedRound(null); setEditingRound(null); }}
                     >
-                      🏁 {t('champ_div_main')}
+                      {t('champ_div_main')}
                     </button>
                     {(selected.divisions || []).map((div) => (
                       <button
@@ -1508,41 +1438,59 @@ export default function ChampionshipPage() {
                     );
                   }
 
+                  const open = expandedIdx !== null ? rounds[expandedIdx] : null;
                   return (
-                    <>
+                    <div className={`cp-split${open ? ' has-open' : ''}`}>
+                    <div className="cp-split-list">
                       {rounds.length === 0 && <p className="cp-empty">{t('champ_rounds_empty')}</p>}
                       {rounds.map((r, i) => {
                         const isOpen = expandedIdx === i;
                         const rt = r.raceType || 'sprint';
                         return (
                           <div key={r.id} className={`cp-round-row${r.isOfficial ? ' is-official' : ''}${isOpen ? ' is-open' : ''}`}>
-                            <div className="cp-round-header" onClick={() => setExpanded(isOpen ? null : i)}>
-                              <div className="cp-round-num-badge">{r.isOfficial ? '🏅' : `R${i + 1}`}</div>
+                            <div className="cp-round-header" role="button" tabIndex={0} onClick={() => setExpanded(i)}
+                              onKeyDown={(e) => { if (e.key === 'Enter') setExpanded(i); }}>
+                              <div className="cp-round-num-badge">{i + 1}</div>
                               <div className="cp-round-info" style={{ flex: 1 }}>
                                 <span className="cp-round-label">{r.label || `Round ${i + 1}`}</span>
                                 {r.date && <span className="cp-round-meta" style={{ marginInlineStart: '0.5rem' }}>{r.date}{r.endDate && r.endDate !== r.date ? ` → ${r.endDate}` : ''}{r.time ? ` · ${r.time}` : ''}</span>}
                               </div>
                               <span className={`cp-rt-badge cp-rt-${rt}`}>{rtLabels[rt] || rt}</span>
                               <span className="cp-round-meta">{r.results?.length || 0}</span>
-                              {r.isOfficial ? <span className="cp-official-badge">🏅</span> : <span className="cp-unofficial-badge">⚠</span>}
-                              <span className="cp-round-chevron">{isOpen ? '▼' : '▶'}</span>
+                              {!r.isOfficial && <span className="cp-unofficial-badge">{t('champ_round_is_unofficial')}</span>}
                             </div>
-                            {isOpen && (
+                          </div>
+                        );
+                      })}
+                      {isEditor && (
+                        <button type="button" className="cp-add-round-btn" onClick={onAddRound}>
+                          + {t('champ_add_round')}
+                        </button>
+                      )}
+                    </div>
+                    {open && (() => {
+                      const r = open;
+                      const i = expandedIdx;
+                      return (
+                        <div className="cp-split-pane" key={r.id}>
+                          <div className="cp-pane-head">
+                            <button type="button" className="cp-tool-btn cp-pane-back" onClick={() => setExpanded(null)}>{t('champ_tab_rounds')}</button>
+                            <h3>{r.label || `Round ${i + 1}`}</h3>
+                          </div>
                               <div className="cp-round-body">
-                                {r.trackSlug && <span className="cp-round-meta">📍 {r.trackSlug}</span>}
+                                {r.trackSlug && <span className="cp-round-meta">{r.trackSlug}</span>}
                                 {r.results?.[0] && <span className="cp-round-meta">{t('champ_round_winner')}: {r.results[0].name}</span>}
-                                {r.eventPlan && <span className="cp-linked-badge">✓ {t('champ_event_linked')}</span>}
+                                {r.eventPlan && <span className="cp-linked-badge">{t('champ_event_linked')}</span>}
                                 {(r.sessions || []).length > 0 && (
                                   <div className="cp-round-sessions-summary">
                                     {r.sessions.map((s) => {
                                       const si = SESSION_TYPE_KEYS.find((x) => x.key === s.type) || SESSION_TYPE_KEYS[0];
                                       return (
                                         <span key={s.id} className={`cp-session-chip cp-session-${s.type}`}>
-                                          {si.emoji} {s.label || t(si.tKey)}
+                                          {s.label || t(si.tKey)}
                                           {s.startTime && ` · ${s.startTime}`}
                                           {s.durationMinutes > 0 && ` · ${s.durationMinutes}${t('champ_session_duration')}`}
-                                          {s.kartTransporter && ' · 🔄'}
-                                        </span>
+                                                                                  </span>
                                       );
                                     })}
                                   </div>
@@ -1553,32 +1501,32 @@ export default function ChampionshipPage() {
                                       <>
                                         <button type="button" className={`cp-tool-btn${r.eventPlan ? ' is-active' : ''}`}
                                           onClick={() => setPlanningRoundIndex(i)}>
-                                          📋 {t('champ_plan_event')}
+                                          {t('champ_plan_event')}
                                         </button>
                                         {r.eventPlan && r.trackSlug && (
                                           <Link to={`/admin/${r.trackSlug}`} className="cp-tool-btn">
-                                            🏁 {t('champ_open_admin')}
+                                            {t('champ_open_admin')}
                                           </Link>
                                         )}
                                       </>
                                     )}
                                     <button type="button" className="cp-tool-btn" onClick={(e) => { e.stopPropagation(); setEditing(i); }}>
-                                      ✏ {t('champ_round_edit')}
+                                      {t('champ_round_edit')}
                                     </button>
                                     <button type="button" className="cp-tool-btn cp-del-btn" onClick={(e) => { e.stopPropagation(); onDelete(i); }}>✕</button>
                                   </div>
                                 )}
                               </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                      {isEditor && (
-                        <button type="button" className="cp-add-round-btn" onClick={onAddRound}>
-                          + {t('champ_add_round')}
-                        </button>
-                      )}
-                    </>
+                          <RoundLivePanel
+                            championship={selected}
+                            roundKey={r.id}
+                            round={r}
+                            onResults={isEditor ? (results) => onSave(i, { ...r, results }) : null}
+                          />
+                        </div>
+                      );
+                    })()}
+                    </div>
                   );
                 })()}
               </div>
@@ -1595,7 +1543,7 @@ export default function ChampionshipPage() {
                       className={`cp-division-pill${activeDivisionId === null ? ' is-active' : ''}`}
                       onClick={() => setActiveDivisionId(null)}
                     >
-                      🏆 {t('champ_div_overall')}
+                      {t('champ_div_overall')}
                     </button>
                     {(selected.divisions || []).map((div) => (
                       <button key={div.id} type="button"
@@ -1613,7 +1561,7 @@ export default function ChampionshipPage() {
                     <button type="button"
                       className={`cp-mode-btn${!showAllRounds ? ' is-active' : ''}`}
                       onClick={() => setShowAllRounds(false)}>
-                      🏅 {t('champ_official_only')}
+                      {t('champ_official_only')}
                     </button>
                     <button type="button"
                       className={`cp-mode-btn${showAllRounds ? ' is-active' : ''}`}
@@ -1663,14 +1611,6 @@ export default function ChampionshipPage() {
                 <div className="cp-divider" />
 
                 <VenuesEditor venues={settingsVenues} onChange={setSettingsVenues} t={t} />
-
-                <div className="cp-divider" />
-
-                <label className="cp-field">
-                  <span>🔒 {t('champ_change_password_label')}</span>
-                  <input type="password" value={settingsPassword} onChange={(e) => setSettingsPassword(e.target.value)}
-                    placeholder={t('champ_change_password_ph')} />
-                </label>
 
                 <div className="cp-settings-footer">
                   <button type="button" className="cp-tool-btn cp-del-btn"

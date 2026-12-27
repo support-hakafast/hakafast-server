@@ -8,7 +8,7 @@ const security = require('./security');
 const { parseLine } = require('./relay-agent/rmonitor');
 
 const SESSION_TYPES = ['practice', 'qualifying', 'sprint', 'endurance'];
-const newId = () => crypto.randomBytes(5).toString('hex');
+const newId = () => crypto.randomBytes(9).toString('hex'); // event ids are the public share links
 const emptyTiming = () => ({ cars: {}, flag: '', timeToGo: '', raceTime: '', lapsToGo: null, runName: '', afterInit: false, lastDataAt: null });
 
 function newCar() {
@@ -19,6 +19,8 @@ function median(values) {
   const s = [...values].sort((a, b) => a - b);
   return s.length ? s[Math.floor(s.length / 2)] : null;
 }
+
+const average = (values) => (values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null);
 
 /** A lap far above the car's usual pace is a pit stop. Slow laps under yellow/red are ignored. */
 function detectPit(session, car, lapMs) {
@@ -56,19 +58,25 @@ function applyRecord(event, session, rec, at) {
   const timing = session.timing;
   timing.lastDataAt = at;
   if (rec.type === 'init') { timing.afterInit = true; return; }
-  if (rec.type === 'run') { timing.runName = rec.name; return; }
+  if (rec.type === 'run') {
+    const hasData = Object.values(timing.cars).some((c) => c.laps > 0);
+    if (timing.afterInit && hasData && timing.runId && rec.runId !== timing.runId) timing.nextRun = { id: rec.runId, name: rec.name };
+    else Object.assign(timing, { runId: rec.runId, runName: rec.name });
+    return;
+  }
   if (rec.type === 'heartbeat') {
     Object.assign(timing, { flag: rec.flag, timeToGo: rec.timeToGo, raceTime: rec.raceTime, lapsToGo: rec.lapsToGo });
     return;
   }
   if (!rec.reg || !['race', 'best', 'passing'].includes(rec.type)) return;
 
-  // After $I, Orbits either re-sends the same run (reconnect) or starts a new one (lap counts drop).
-  const known = timing.cars[rec.reg];
-  if (timing.afterInit && rec.type === 'race' && known && known.laps > 0 && (rec.laps || 0) < known.laps) {
-    session.previousRun = { at, cars: timing.cars };
-    timing.cars = {};
-    timing.afterInit = false;
+  // After $I, Orbits either re-sends the same run (reconnect) or starts a new one:
+  // the run id changes, lap counts drop, or an unknown car appears from lap zero.
+  if (timing.afterInit && rec.type !== 'best') {
+    const known = timing.cars[rec.reg];
+    const mostLaps = Math.max(0, ...Object.values(timing.cars).map((c) => c.laps));
+    const lower = rec.type === 'race' && (known ? (rec.laps || 0) < known.laps : (rec.laps || 0) <= 1 && mostLaps >= 3);
+    if (mostLaps > 0 && (timing.nextRun || lower)) return 'new-run';
   }
 
   const car = (timing.cars[rec.reg] ||= newCar());
@@ -88,6 +96,23 @@ function applyRecord(event, session, rec, at) {
     car.lastMs = rec.lapMs;
     if (!car.bestMs || rec.lapMs < car.bestMs) car.bestMs = rec.lapMs;
   }
+}
+
+/** Store a record, closing the session and opening the next one when Orbits starts a new run. */
+function ingestRecord(event, session, rec, at) {
+  if (applyRecord(event, session, rec, at) !== 'new-run') return session;
+  const run = session.timing.nextRun || { id: session.timing.runId, name: '' };
+  const time = new Date(at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' });
+  const base = run.name || session.name.replace(/ · \d{1,2}:\d{2}$/, '');
+  const next = { id: newId(), name: `${base} · ${time}`, type: session.type, status: 'live', pitLapSec: session.pitLapSec, timing: { ...emptyTiming(), runId: run.id, runName: run.name } };
+  session.status = 'finished';
+  delete session.timing.nextRun;
+  session.timing.afterInit = false;
+  event.sessions.push(next);
+  event.liveSessionId = next.id;
+  event.lastSessionId = next.id;
+  applyRecord(event, next, rec, at);
+  return next;
 }
 
 function findMapping(event, competitor) {
@@ -115,6 +140,8 @@ function buildRows(event, session) {
       totalMs: car.totalMs,
       lastMs: car.lastMs,
       bestMs: car.bestMs,
+      avgMs: average(car.history.filter((l) => !l.pit).map((l) => l.ms)),
+      recent: car.history.slice(-12).map((l) => l.ms),
       pitCount: car.pits.length,
       pitLapTotalMs: car.pits.reduce((sum, p) => sum + p.lapMs, 0),
       pitLostMs: car.pits.reduce((sum, p) => sum + (p.lostMs || 0), 0),
@@ -212,16 +239,15 @@ function createStorage(pool) {
   };
 }
 
-function registerLiveTimingRelay(app, { pool } = {}) {
+function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
   const storage = createStorage(pool);
   const championships = new Map();
   const dirty = new Set();
   const viewers = new Map(); // eventId -> Set<res>
   const pending = new Set(); // eventIds waiting to be pushed
   const replays = new Map(); // eventId -> timer
-  const authLimit = security.createRateLimiter({ windowMs: 60_000, max: 30 });
   const loaded = storage.load()
-    .then((docs) => docs.forEach((d) => championships.set(d.id, d)))
+    .then((docs) => docs.filter((d) => d.events).forEach((d) => championships.set(d.id, d)))
     .catch((err) => console.error('[relay] load failed:', err.message));
 
   setInterval(() => {
@@ -280,31 +306,29 @@ function registerLiveTimingRelay(app, { pool } = {}) {
 
   function ingest(championship, event, records, sessionId) {
     const session = event.sessions.find((s) => s.id === (sessionId || event.liveSessionId) && s.status !== 'finished') || null;
-    for (const item of records) applyRecord(event, session, item.data, item.at);
+    let current = session;
+    for (const item of records) current = ingestRecord(event, current, item.data, item.at);
     touch(championship, event);
-    return session;
+    return current;
   }
 
   const bearer = (req) => String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
 
-  function requireKey(envName) {
-    return async (req, res, next) => {
-      const expected = process.env[envName];
-      if (!expected) return res.status(503).json({ success: false, error: `${envName}_not_set` });
-      if (!security.timingSafeEqualStr(bearer(req), expected)) {
-        const ok = authLimit(req.ip);
-        return res.status(ok ? 401 : 429).json({ success: false, error: 'unauthorized' });
-      }
-      await loaded;
-      return next();
-    };
+  // The track laptop authenticates with its organizer's own token.
+  async function ingestAuth(req, res, next) {
+    await accounts.ready;
+    req.user = accounts.byIngestToken(bearer(req));
+    if (!req.user) return res.status(401).json({ success: false, error: 'unauthorized' });
+    await loaded;
+    return next();
   }
-  const admin = requireKey('HF_RELAY_ADMIN_KEY');
+  const admin = [accounts.requireUser, async (req, res, next) => { await loaded; next(); }];
+  const own = (req, championship) => Boolean(championship) && championship.ownerId === req.user.id;
 
-  app.post('/api/ingest/rmonitor', requireKey('HF_INGEST_TOKEN'), (req, res) => {
+  app.post('/api/ingest/rmonitor', ingestAuth, (req, res) => {
     const { eventId, sessionId, records, lines } = req.body || {};
     const found = findEvent(eventId);
-    if (!found) return res.status(404).json({ success: false, error: 'unknown_event' });
+    if (!found || !own(req, found.championship)) return res.status(404).json({ success: false, error: 'unknown_event' });
     const list = Array.isArray(records) ? records
       : (Array.isArray(lines) ? lines.map((l) => ({ at: new Date().toISOString(), data: parseLine(l) })) : null);
     if (!list) return res.status(400).json({ success: false, error: 'invalid_body' });
@@ -337,7 +361,7 @@ function registerLiveTimingRelay(app, { pool } = {}) {
   app.get('/api/relay/admin/championships', admin, (req, res) => {
     res.json({
       success: true,
-      championships: [...championships.values()].map((c) => ({
+      championships: [...championships.values()].filter((c) => own(req, c)).map((c) => ({
         id: c.id, name: c.name, logo: c.logo, color: c.color,
         events: c.events.map((e) => ({
           id: e.id, name: e.name, liveSessionId: e.liveSessionId, teams: e.teams,
@@ -361,45 +385,42 @@ function registerLiveTimingRelay(app, { pool } = {}) {
     return true;
   }
 
-  app.post('/api/relay/admin/championships', admin, (req, res) => {
-    const name = text(req.body?.name);
-    if (!name) return res.status(400).json({ success: false, error: 'name_required' });
-    const championship = { id: newId(), name, logo: '', color: '#e10600', events: [] };
-    championships.set(championship.id, championship);
-    touch(championship);
-    return res.json({ success: true, id: championship.id });
-  });
-
   app.patch('/api/relay/admin/championships/:id', admin, (req, res) => {
     const c = championships.get(req.params.id);
-    if (!c) return res.status(404).json({ success: false, error: 'not_found' });
+    if (!own(req, c)) return res.status(404).json({ success: false, error: 'not_found' });
     if (!applyBranding(c, req.body || {})) return res.status(400).json({ success: false, error: 'bad_logo' });
     touch(c);
     c.events.forEach((e) => pending.add(e.id));
     return res.json({ success: true });
   });
 
-  app.delete('/api/relay/admin/championships/:id', admin, async (req, res) => {
-    championships.delete(req.params.id);
-    dirty.delete(req.params.id);
-    await storage.remove(req.params.id);
-    res.json({ success: true });
-  });
-
-  app.post('/api/relay/admin/championships/:id/events', admin, (req, res) => {
-    const c = championships.get(req.params.id);
-    const name = text(req.body?.name);
-    if (!c || !name) return res.status(400).json({ success: false, error: 'invalid' });
-    const event = { id: newId(), name, sessions: [], teams: [], roster: {}, classes: {}, liveSessionId: null, lastSessionId: null };
-    c.events.push(event);
+  // A championship round owns one timing event; create the pair on first use.
+  app.post('/api/relay/admin/link', admin, (req, res) => {
+    const ref = text(req.body?.championshipId);
+    const roundKey = text(req.body?.roundKey);
+    if (!ref || !roundKey) return res.status(400).json({ success: false, error: 'invalid' });
+    if (!ownsChampionship(req.user.id, ref)) return res.status(404).json({ success: false, error: 'not_found' });
+    let c = [...championships.values()].find((x) => x.ref === ref && own(req, x));
+    if (!c) {
+      c = { id: newId(), ref, ownerId: req.user.id, name: '', logo: '', color: '#e10600', events: [] };
+      championships.set(c.id, c);
+    }
+    c.name = text(req.body.championshipName) || c.name;
+    let event = c.events.find((e) => e.ref === roundKey);
+    if (!event) {
+      // the team/kart table usually carries over from the previous round
+      event = { id: newId(), ref: roundKey, name: '', sessions: [], teams: [...(c.events.at(-1)?.teams || [])], roster: {}, classes: {}, liveSessionId: null, lastSessionId: null };
+      c.events.push(event);
+    }
+    event.name = text(req.body.roundName) || event.name;
     touch(c, event);
-    return res.json({ success: true, id: event.id });
+    return res.json({ success: true, championshipId: c.id, eventId: event.id });
   });
 
   function withEvent(handler) {
-    return [admin, (req, res) => {
+    return [...admin, (req, res) => {
       const found = findEvent(req.params.eventId);
-      if (!found) return res.status(404).json({ success: false, error: 'unknown_event' });
+      if (!found || !own(req, found.championship)) return res.status(404).json({ success: false, error: 'unknown_event' });
       const session = req.params.sessionId ? found.event.sessions.find((s) => s.id === req.params.sessionId) : null;
       if (req.params.sessionId && !session) return res.status(404).json({ success: false, error: 'unknown_session' });
       const result = handler(req, found, session);
@@ -477,4 +498,4 @@ function registerLiveTimingRelay(app, { pool } = {}) {
   }));
 }
 
-module.exports = { registerLiveTimingRelay, applyRecord, buildRows, parseTeamsCsv, emptyTiming };
+module.exports = { registerLiveTimingRelay, createStorage, applyRecord, ingestRecord, buildRows, parseTeamsCsv, emptyTiming };

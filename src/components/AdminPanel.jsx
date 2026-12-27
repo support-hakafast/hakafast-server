@@ -1928,7 +1928,7 @@ const AdminPanel = () => {
             onClick={() => setShowWalkthrough(true)}
             title={t('admin_tour_restart')}
           >
-            🚀 {t('admin_tour_restart')}
+            {t('admin_tour_restart')}
           </button>
           <LanguageSwitcher className="admin-header-lang" />
         </div>
@@ -1946,7 +1946,7 @@ const AdminPanel = () => {
 
       {todayChampRounds.length > 0 && (
         <div className="admin-champ-today-banner">
-          <span className="admin-champ-today-icon">🏆</span>
+          <span className="admin-champ-today-icon"></span>
           <div className="admin-champ-today-text">
             {todayChampRounds.map((item, i) => (
               <span key={i} className="admin-champ-today-item">
@@ -1954,7 +1954,7 @@ const AdminPanel = () => {
                 {' — '}
                 {item.round.label || t('champ_add_round')}
                 {item.round.time ? ` · ${item.round.time}` : ''}
-                {item.round.isOfficial && <span className="champ-official-badge">🏅 {t('champ_official')}</span>}
+                {item.round.isOfficial && <span className="champ-official-badge">{t('champ_official')}</span>}
               </span>
             ))}
           </div>
@@ -1970,7 +1970,7 @@ const AdminPanel = () => {
       }).length > 0 && (
         <div className="admin-champ-calendar">
           <div className="admin-champ-calendar-title">
-            📅 {t('admin_champ_upcoming')}
+            {t('admin_champ_upcoming')}
             <Link to="/championship" style={{ fontWeight: 400, fontSize: '0.78em', marginInlineStart: '0.5rem' }}>
               {t('admin_championship')} →
             </Link>
@@ -1988,7 +1988,7 @@ const AdminPanel = () => {
                     {entry.divisionName && <span className="admin-champ-cal-div">({entry.divisionName})</span>}
                     <span className="admin-champ-cal-round">{entry.round.label}</span>
                     <span className="admin-champ-cal-rt">{rtMap[entry.round.raceType] || entry.round.raceType}</span>
-                    {entry.round.isOfficial && <span className="admin-champ-cal-rt" style={{ background: '#fef9c3', color: '#92400e' }}>🏅 Official</span>}
+                    {entry.round.isOfficial && <span className="admin-champ-cal-rt" style={{ background: '#fef9c3', color: '#92400e' }}>Official</span>}
                   </div>
                 );
               })}
@@ -1996,6 +1996,11 @@ const AdminPanel = () => {
         </div>
       )}
 
+      <nav className="admin-jump">
+        {[['.admin-drivers-column', { he: 'מקצה', en: 'Heat', ar: 'الجولة' }], ['.admin-pits-column', { he: 'פיטס', en: 'Pits', ar: 'الحظائر' }], ['.admin-sidebar', { he: 'שעון ותצוגה', en: 'Clock & view', ar: 'الساعة والعرض' }]].map(([sel, label]) => (
+          <button key={sel} type="button" onClick={() => document.querySelector(sel)?.scrollIntoView({ behavior: 'smooth' })}>{label[document.documentElement.lang] || label.he}</button>
+        ))}
+      </nav>
       <div className="admin-workspace">
         <section className="admin-pits-column">
           <div className="inventory-pits-panel" data-tour="inventory-pits-flow">
@@ -2443,7 +2448,7 @@ const AdminPanel = () => {
                 })}
               </div>
             )}
-            <button type="button" className="btn-execute" data-tour="execute" onClick={executeAutoAssignment}>{t('admin_btn_execute')} 🚀</button>
+            <button type="button" className="btn-execute" data-tour="execute" onClick={executeAutoAssignment}>{t('admin_btn_execute')}</button>
           </div>
         </section>
 
@@ -2505,7 +2510,7 @@ const AdminPanel = () => {
             )}
             {isLicensed && (
               <Link to="/championship" className="btn-sidebar-championship-card">
-                <span className="btn-sidebar-champ-icon">🏆</span>
+                <span className="btn-sidebar-champ-icon"></span>
                 <span className="btn-sidebar-champ-label">{t('admin_championship')}</span>
               </Link>
             )}
@@ -2515,7 +2520,7 @@ const AdminPanel = () => {
                 className={`btn-muted btn-sidebar-tool btn-sidebar-planner${showDayPlanner ? ' is-active' : ''}`}
                 onClick={() => setShowDayPlanner((v) => !v)}
               >
-                📅 {t('admin_day_planner') || 'לוח יום'}
+                {t('admin_day_planner') || 'לוח יום'}
               </button>
             )}
             {isLicensed && (
@@ -2530,7 +2535,7 @@ const AdminPanel = () => {
             )}
             {!isLicensed && (
               <Link to="/quote" className="btn-sidebar-upgrade-link" target="_blank" rel="noopener">
-                💳 {t('admin_get_license') || 'רכוש רישיון'}
+                {t('admin_get_license') || 'רכוש רישיון'}
               </Link>
             )}
           </div>

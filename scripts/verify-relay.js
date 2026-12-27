@@ -3,7 +3,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const { parseLine } = require('../relay-agent/rmonitor');
-const { applyRecord, buildRows, parseTeamsCsv, emptyTiming } = require('../liveTimingRelay');
+const { applyRecord, ingestRecord, buildRows, parseTeamsCsv, emptyTiming } = require('../liveTimingRelay');
 
 assert.deepStrictEqual(parseLine('$J,"1234","00:01:02.500","00:10:00.000"'), { type: 'passing', reg: '1234', lapMs: 62500, totalMs: 600000 });
 assert.strictEqual(parseLine('$A,"7","7",1234567,"Dan","Levi, Jr","ISR",1').lastName, 'Levi, Jr');
@@ -33,8 +33,20 @@ feed(`$G,${car.position},"7",${car.laps},"00:19:00.000"`);
 assert.strictEqual(buildRows(event, session).find((r) => r.kart === '7').laps, JSON.parse(snapshot).find((r) => r.kart === '7').laps);
 assert.strictEqual(car.history.length, car.laps);
 
-// a new run (lap counts drop after $I) starts clean and keeps the old one
-feed('$G,1,"7",0,"00:00:00.000"');
-assert.strictEqual(Object.keys(session.timing.cars).length, 1);
-assert.strictEqual(Object.keys(session.previousRun.cars).length, 6);
+// a new run (lap counts drop after $I) closes the session and opens the next, keeping both
+const night = { roster: {}, classes: {}, teams: [], sessions: [], liveSessionId: 'a' };
+let current = { id: 'a', name: 'אימון', type: 'practice', status: 'live', timing: emptyTiming() };
+night.sessions.push(current);
+const run = (line) => { current = ingestRecord(night, current, parseLine(line), new Date().toISOString()); };
+['$B,1,"Heat 1"', '$G,1,"7",4,"00:04:00.000"', '$J,"7","00:00:50.000","00:04:00.000"'].forEach(run);
+['$I,"1","x"', '$B,1,"Heat 1"', '$G,1,"7",4,"00:04:00.000"'].forEach(run);
+assert.strictEqual(night.sessions.length, 1, 'a reconnect is not a new session');
+['$I,"2","x"', '$B,2,"Heat 2"', '$G,1,"9",0,"00:00:00.000"', '$J,"9","00:00:49.000","00:00:49.000"'].forEach(run);
+assert.strictEqual(night.sessions.length, 2);
+assert.strictEqual(night.sessions[0].status, 'finished');
+assert.strictEqual(night.sessions[0].timing.cars['7'].laps, 4);
+assert.strictEqual(night.liveSessionId, current.id);
+assert(current.name.startsWith('Heat 2'));
+assert.deepStrictEqual(Object.keys(current.timing.cars), ['9']);
+assert.strictEqual(buildRows(night, current)[0].avgMs, 49000);
 console.log('relay: all checks passed');

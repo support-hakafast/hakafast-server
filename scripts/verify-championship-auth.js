@@ -21,11 +21,23 @@ const server = spawn(process.execPath, ['server.js'], {
 });
 
 const stored = (id) => JSON.parse(fs.readFileSync(file, 'utf8')).find((c) => c.id === id);
-async function send(method, url, body) {
-  const res = await fetch(BASE + url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const ROOT = BASE.replace('/api/championships', '');
+let cookie = '';
+async function call(method, url, body, headers = {}) {
+  const res = await fetch(ROOT + url, { method, headers: { 'Content-Type': 'application/json', cookie, ...headers }, body: body && JSON.stringify(body) });
+  const set = res.headers.get('set-cookie');
+  if (set) cookie = set.split(';')[0];
   return { status: res.status, ...(await res.json()) };
 }
-const save = (championship, password) => send('POST', '', { championship, password });
+const send = (method, url, body) => call(method, `/api/championships${url}`, body);
+const save = (championship) => send('POST', '', { championship });
+const list = async () => (await call('GET', '/api/championships')).championships;
+async function signUp(email) {
+  cookie = '';
+  const r = await call('POST', '/api/account/register', { email, password: 'long-enough-pw' });
+  assert.strictEqual(r.success, true, 'register');
+  return { cookie, token: r.user.ingestToken };
+}
 
 async function main() {
   for (let i = 0; ; i++) {
@@ -35,27 +47,36 @@ async function main() {
     }
   }
 
-  let r = await send('POST', '', { championships: [] });
-  assert.strictEqual(r.success, false, 'anonymous bulk replace must be rejected');
-  assert.ok(stored('legacy'), 'bulk replace must not remove data');
+  assert.strictEqual((await save({ id: 'x', name: 'Anon' })).status, 401, 'anonymous write');
+  assert.deepStrictEqual(await list(), [], 'anonymous sees nothing');
 
-  assert.strictEqual((await save({ id: 'legacy', name: 'Hijack' })).success, false, 'edit without password');
-  assert.strictEqual((await send('DELETE', '/legacy', {})).success, false, 'delete without password');
+  const alice = await signUp('alice@example.test');
+  assert.strictEqual((await save({ id: 'a1', name: 'Alice Cup' })).success, true);
+  assert.deepStrictEqual((await list()).map((c) => c.id), ['a1'], 'legacy stays hidden');
+  const link = await call('POST', '/api/relay/admin/link', { championshipId: 'a1', championshipName: 'Alice Cup', roundKey: 'r1' });
+  assert.strictEqual(link.success, true);
 
-  // UI flow: the page posts back adminPassword '' after a reload; the password must survive.
-  assert.strictEqual((await save({ id: 'legacy', name: 'Renamed', adminPassword: '' }, 'old-plain')).success, true);
-  assert.ok(stored('legacy').adminPassword.startsWith('scrypt$'), 'legacy password gets hashed');
-  assert.strictEqual((await send('POST', '/legacy/verify-password', { password: 'old-plain' })).success, true);
+  // A second organizer on the same server can neither see nor touch any of it.
+  const bob = await signUp('bob@example.test');
+  assert.deepStrictEqual(await list(), []);
+  assert.strictEqual((await save({ id: 'a1', name: 'Hijack' })).status, 404);
+  assert.strictEqual((await send('DELETE', '/a1')).status, 404);
+  assert.deepStrictEqual((await call('GET', '/api/relay/admin/championships')).championships, []);
+  assert.strictEqual((await call('POST', '/api/relay/admin/link', { championshipId: 'a1', roundKey: 'r1' })).status, 404);
+  assert.strictEqual((await call('POST', `/api/relay/admin/events/${link.eventId}/sessions`, { name: 'x', type: 'practice' })).status, 404);
+  assert.strictEqual((await call('PUT', `/api/relay/admin/events/${link.eventId}/teams`, { teams: [] })).status, 404);
+  const feed = (token) => call('POST', '/api/ingest/rmonitor', { eventId: link.eventId, records: [] }, { authorization: `Bearer ${token}` });
+  assert.strictEqual((await feed(bob.token)).status, 404, 'another organizer’s token cannot feed the event');
+  assert.strictEqual((await feed('nope')).status, 401);
+  assert.strictEqual((await feed(alice.token)).status, 200);
 
-  // UI flow: create, edit, change password, delete.
-  assert.strictEqual((await save({ id: 'new', name: 'New', adminPassword: 'first-pw' }, '')).success, true);
-  assert.ok(!fs.readFileSync(file, 'utf8').includes('first-pw'), 'no plain text on disk');
-  const list = await (await fetch(BASE)).json();
-  assert.ok(list.championships.every((c) => !('adminPassword' in c)), 'GET must not expose passwords');
-  assert.strictEqual(list.championships.find((c) => c.id === 'new').hasPassword, true);
-  assert.strictEqual((await save({ id: 'new', name: 'New', adminPassword: 'second-pw' }, 'first-pw')).success, true);
-  assert.strictEqual((await send('DELETE', '/new', { password: 'first-pw' })).success, false);
-  assert.strictEqual((await send('DELETE', '/new', { password: 'second-pw' })).success, true);
+  // Claiming a championship from before accounts needs its password.
+  assert.strictEqual((await send('POST', '/claim', { name: 'Legacy', password: 'wrong' })).success, false);
+  assert.strictEqual((await send('POST', '/claim', { name: 'Legacy', password: 'old-plain' })).success, true);
+  assert.deepStrictEqual((await list()).map((c) => c.id), ['legacy']);
+  assert.ok(!stored('legacy').adminPassword);
+  cookie = alice.cookie;
+  assert.deepStrictEqual((await list()).map((c) => c.id), ['a1'], 'claimed championship belongs to bob only');
 
   // UI flow: event plans are never sent by GET, so a reloaded page posts them back as null.
   const plan = (n) => ({ title: n });
@@ -66,7 +87,7 @@ async function main() {
     divisions: [{ id: 'd1', name: 'D1', rounds: [rnd('r3', { eventPlan: plan('three') })] }],
   });
   const reload = async () => {
-    const c = (await (await fetch(BASE)).json()).championships.find((x) => x.id === 'plans');
+    const c = (await list()).find((x) => x.id === 'plans');
     const all = [...c.rounds, ...c.divisions.flatMap((d) => d.rounds)];
     assert.ok(all.every((x) => !('eventPlan' in x)), 'GET must not expose event plans');
     all.forEach((x) => { x.eventPlan = null; }); // what normalizeRound() does in the browser
@@ -104,7 +125,8 @@ async function main() {
   assert.deepStrictEqual(planOf('r2'), plan('replaced'));
 
   // Guessing is cut off.
-  for (let i = 0; i < 12; i++) r = await send('POST', '/legacy/verify-password', { password: `guess${i}` });
+  let r;
+  for (let i = 0; i < 12; i++) r = await call('POST', '/api/account/login', { email: 'alice@example.test', password: `guess${i}` });
   assert.strictEqual(r.status, 429, 'repeated failures must be rate limited');
 
   console.log('championship auth: OK');

@@ -51,3 +51,22 @@
   .relay-table { font-size: 0.8rem; }
   .relay-table th, .relay-table td { padding: 0.35rem 0.15rem; }
 }
+
+.account-page { min-height: 100dvh; display: grid; place-items: center; padding: 16px; background: #f5f6f8; font-family: Rubik, "Segoe UI", system-ui, sans-serif; color: #0f172a; }
+.account-card { width: min(100%, 360px); display: grid; gap: 12px; padding: 24px; background: #fff; border: 1px solid rgba(15, 23, 42, 0.1); border-radius: 12px; }
+.account-card img { height: 40px; width: auto; justify-self: center; }
+.account-card h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.account-card p { margin: 0; font-size: 13px; color: #475569; }
+.account-card label { display: grid; gap: 4px; font-size: 13px; font-weight: 500; }
+.account-card input { font: inherit; font-size: 16px; min-height: 44px; padding: 0 12px; border: 1px solid rgba(15, 23, 42, 0.16); border-radius: 8px; }
+.account-card > button { font: inherit; min-height: 44px; border: 0; border-radius: 8px; background: #000080; color: #fff; cursor: pointer; }
+.account-card > button.account-switch { background: transparent; color: #000080; }
+.account-error { color: #b3151a !important; font-size: 13px; }
+.cp-claim { margin-block: 0 16px; font-size: 14px; }
+.cp-claim form { margin-top: 8px; }
+.live-command { display: block; padding: 8px; border-radius: 8px; background: #0b0d12; color: #e2e8f0; font-size: 12px; overflow-wrap: anywhere; text-align: left; }
+
+.relay-table tbody tr:not(.relay-detail) { cursor: pointer; }
+.relay-detail td { color: #a5adbd; font-size: 0.82rem; }
+.relay-detail ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.relay-detail li { padding: 2px 8px; border-radius: 4px; background: #1a1f2b; }

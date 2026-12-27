@@ -102,7 +102,7 @@ html:has(.admin-no-scroll) body {
   background: var(--turquoise);
   color: var(--navy);
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   padding: 0.35rem 0.65rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.5);
@@ -311,7 +311,7 @@ html:has(.admin-no-scroll) body {
   background: var(--turquoise);
   color: var(--navy);
   font-size: 0.8rem;
-  font-weight: 900;
+  font-weight: 600;
   margin-inline-end: 8px;
 }
 
@@ -358,7 +358,7 @@ html:has(.admin-no-scroll) body {
 
 .inventory-pits-connector-arrow {
   font-size: 1.35rem;
-  font-weight: 900;
+  font-weight: 600;
   line-height: 1;
   animation: warehouse-pits-pulse 1.8s ease-in-out infinite;
 }
@@ -389,7 +389,7 @@ html:has(.admin-no-scroll) body {
   display: block;
   margin: 0 0 4px;
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   color: #0f766e;
   line-height: 1.3;
 }
@@ -425,7 +425,7 @@ html:has(.admin-no-scroll) body {
 .warehouse-zone {
   min-width: 0;
   min-height: 0;
-  background: linear-gradient(180deg, #f0fdfa 0%, #f8fafc 42%, #fff 100%);
+  background: #f0fdfa;
   border: 2px solid rgba(64, 224, 208, 0.45);
   border-radius: 12px;
   padding: 12px;
@@ -444,7 +444,7 @@ html:has(.admin-no-scroll) body {
 .pits-zone h2 {
   margin: 0;
   font-size: 1.15rem;
-  font-weight: 900;
+  font-weight: 600;
   color: var(--navy);
 }
 
@@ -464,15 +464,13 @@ html:has(.admin-no-scroll) body {
   background: var(--navy);
   color: #fff;
   font-size: 0.9rem;
-  font-weight: 900;
+  font-weight: 600;
 }
 
 .warehouse-pool-label {
   margin: 0.55rem 0 0.35rem;
   font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: #64748b;
 }
 
@@ -546,7 +544,7 @@ html:has(.admin-no-scroll) body {
   border: 2px solid var(--navy);
   padding: 12px;
   border-radius: 10px;
-  font-weight: 900;
+  font-weight: 600;
   font-size: 1rem;
   cursor: pointer;
 }
@@ -641,7 +639,7 @@ html:has(.admin-no-scroll) body {
 
 .heat-clock-value {
   font-size: 1.4rem;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: #718096;
 }
@@ -653,14 +651,11 @@ html:has(.admin-no-scroll) body {
 .heat-clock-value.is-formation {
   color: #475569;
   font-size: 0.95rem;
-  letter-spacing: 0.04em;
 }
 
 .heat-clock-value.is-last-lap {
   color: #b45309;
   font-size: 0.95rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   animation: heatLastLapPulse 1.2s ease-in-out infinite;
 }
 
@@ -750,7 +745,7 @@ html:has(.admin-no-scroll) body {
   border-radius: 6px;
   padding: 0.25rem 0.45rem;
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -790,7 +785,7 @@ html:has(.admin-no-scroll) body {
   background: #e2e8f0;
   color: #475569;
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .endurance-team-head-fields {
@@ -879,9 +874,8 @@ html:has(.admin-no-scroll) body {
 
 .endurance-members-head {
   font-size: 0.62rem;
-  font-weight: 800;
+  font-weight: 600;
   color: #64748b;
-  text-transform: uppercase;
   margin-bottom: 0.25rem;
 }
 
@@ -949,7 +943,6 @@ html:has(.admin-no-scroll) body {
   font-size: 0.68rem;
   font-weight: 700;
   color: #475569;
-  text-transform: uppercase;
   padding: 0 0.15rem;
 }
 
@@ -1031,7 +1024,7 @@ html:has(.admin-no-scroll) body {
   background: #0f766e;
   color: #fff;
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1241,7 +1234,7 @@ html:has(.admin-no-scroll) body {
 
 .timing-group-label {
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--navy);
 }
 
@@ -1318,7 +1311,6 @@ html:has(.admin-no-scroll) body {
 .timing-order-row-draggable.is-dragging {
   opacity: 0.55;
   border-color: var(--turquoise);
-  box-shadow: 0 2px 8px rgba(0, 0, 128, 0.12);
 }
 
 .timing-order-row-draggable.is-drop-target {
@@ -1365,7 +1357,7 @@ html:has(.admin-no-scroll) body {
   border-radius: 6px;
   background: #fff;
   cursor: pointer;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .timing-order-btn:disabled {
@@ -1413,7 +1405,7 @@ html:has(.admin-no-scroll) body {
   flex-shrink: 0;
   margin-top: 0;
   padding: 10px 12px;
-  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+  background: #0f172a;
   border-radius: 12px;
   border: 2px solid var(--turquoise);
 }
@@ -1427,7 +1419,7 @@ html:has(.admin-no-scroll) body {
 
 .on-track-strip-title {
   font-size: 0.95rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--turquoise);
   letter-spacing: 0.03em;
 }
@@ -1435,7 +1427,7 @@ html:has(.admin-no-scroll) body {
 .on-track-strip-badge {
   background: var(--turquoise);
   color: var(--navy);
-  font-weight: 900;
+  font-weight: 600;
   font-size: 0.8rem;
   padding: 2px 10px;
   border-radius: 999px;
@@ -1482,7 +1474,7 @@ html:has(.admin-no-scroll) body {
   border-radius: 8px;
   background: transparent;
   color: var(--turquoise);
-  font-weight: 900;
+  font-weight: 600;
   font-size: 1.1rem;
   font-variant-numeric: tabular-nums;
   cursor: default;
@@ -1517,7 +1509,7 @@ html:has(.admin-no-scroll) body {
 
 .queue-team {
   color: var(--purple);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .lane-transponder-zone {
@@ -1587,7 +1579,7 @@ html:has(.admin-no-scroll) body {
 
 .kart-variant-exiting.transponder-active .kart-number {
   color: #0d9488;
-  font-weight: 900;
+  font-weight: 600;
 }
 
 .kart-variant-ontrack .kart-shell {
@@ -1601,7 +1593,7 @@ html:has(.admin-no-scroll) body {
 
 .kart-variant-ontrack .kart-number {
   color: var(--turquoise);
-  font-weight: 900;
+  font-weight: 600;
   text-shadow: none;
 }
 
@@ -1661,7 +1653,7 @@ html:has(.admin-no-scroll) body {
   border: 2px solid var(--navy);
   padding: 12px;
   border-radius: 8px;
-  font-weight: 900;
+  font-weight: 600;
   font-size: 1rem;
   cursor: pointer;
 }
@@ -1773,14 +1765,14 @@ html:has(.admin-no-scroll) body {
 .btn-danger { background: #e53e3e; }
 
 .btn-register-saved {
-  background: linear-gradient(135deg, #faebff, #fff7ed);
+  background: #faebff;
   color: #6b21a8;
   border: 2px solid #a855f7;
   width: 100%;
   font-size: 0.9em;
   padding: 8px;
   margin: 6px 0;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .btn-register-saved.is-open {
@@ -1919,7 +1911,7 @@ html:has(.admin-no-scroll) body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 900;
+  font-weight: 600;
   font-size: 1rem;
   color: var(--navy);
   text-shadow: 0 0 4px #fff, 0 0 6px #fff;
@@ -2070,7 +2062,6 @@ html:has(.admin-no-scroll) body {
   font-size: 0.68rem;
   font-weight: 700;
   color: #64748b;
-  text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 
@@ -2084,7 +2075,7 @@ html:has(.admin-no-scroll) body {
 .lane-capacity-badge {
   margin-inline-start: auto;
   font-size: 0.7rem;
-  font-weight: 800;
+  font-weight: 600;
   padding: 1px 6px;
   border-radius: 999px;
   background: #e2e8f0;
@@ -2111,10 +2102,8 @@ html:has(.admin-no-scroll) body {
 .lane-zone-label {
   display: block;
   font-size: 0.68rem;
-  font-weight: 800;
+  font-weight: 600;
   color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   margin-bottom: 6px;
 }
 
@@ -2218,7 +2207,7 @@ html:has(.admin-no-scroll) body {
 .lane-exit-zone {
   flex-shrink: 0;
   padding: 10px 8px 8px;
-  background: linear-gradient(180deg, #e6fffa 0%, #ccfbf1 100%);
+  background: #e6fffa;
   border-radius: 8px;
   border-top: 3px solid var(--turquoise);
   position: relative;
@@ -2508,7 +2497,7 @@ html:has(.admin-no-scroll) body {
   display: block;
   margin-top: 0.35rem;
   font-size: 0.78rem;
-  font-weight: 800;
+  font-weight: 600;
   color: #1d4ed8;
 }
 
@@ -2615,7 +2604,7 @@ html:has(.admin-no-scroll) body {
 }
 
 .admin-modal-header-light {
-  background: linear-gradient(135deg, #f0f7ff 0%, #fff 100%);
+  background: #f0f7ff;
   margin: 0;
   padding: 20px 24px 16px;
   border-radius: 14px 14px 0 0;
@@ -2797,7 +2786,6 @@ html:has(.admin-no-scroll) body {
   background: #0f766e;
   border-color: #0f766e;
   color: #fff;
-  box-shadow: 0 2px 8px rgba(15, 118, 110, 0.35);
 }
 
 .admin-modal-dark .race-event-schedule-body strong {
@@ -3527,7 +3515,7 @@ html:has(.admin-no-scroll) body {
   border: none;
   color: #0f766e;
   font-size: 0.78rem;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
   padding: 0;
   text-decoration: underline;
@@ -3687,13 +3675,12 @@ html:has(.admin-no-scroll) body {
   padding: 1rem 1.1rem 0.9rem;
   border-radius: 12px;
   background: #fff;
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.28);
 }
 
 .kart-type-mini-title {
   margin: 0 2rem 0.65rem 0;
   font-size: 0.95rem;
-  font-weight: 900;
+  font-weight: 600;
   color: var(--navy);
   line-height: 1.3;
 }
@@ -3746,7 +3733,7 @@ html:has(.admin-no-scroll) body {
   display: grid;
   place-items: center;
   font-size: 0.85rem;
-  font-weight: 900;
+  font-weight: 600;
   color: #fff;
   text-shadow: 0 0 3px rgba(0, 0, 0, 0.85);
 }
@@ -3823,7 +3810,7 @@ html:has(.admin-no-scroll) body {
   background: #40e0d0;
   color: var(--navy);
   font-size: 0.82rem;
-  font-weight: 900;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -3851,7 +3838,7 @@ html:has(.admin-no-scroll) body {
   background: #40e0d0;
   color: var(--navy);
   font-size: 1.1rem;
-  font-weight: 900;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -3915,7 +3902,7 @@ html:has(.admin-no-scroll) body {
   background: #fff;
   color: #0f766e;
   font-size: 0.78rem;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -4048,7 +4035,6 @@ html:has(.admin-no-scroll) body {
   background: var(--navy);
   border-color: var(--navy);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 128, 0.22);
   z-index: 1;
   position: relative;
 }
@@ -4087,7 +4073,7 @@ html:has(.admin-no-scroll) body {
   padding: 0.3rem 0.75rem; border-radius: 20px;
   border: 1.5px solid #d1d9f0; background: #f5f7ff; color: #4a5580;
   font-size: 0.78rem; font-weight: 600; cursor: pointer;
-  transition: all 0.12s;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s;
 }
 .pro-event-fmt-tab.is-active { background: var(--navy); border-color: var(--navy); color: #fff; }
 .pro-event-fia-info {
@@ -4167,9 +4153,7 @@ html:has(.admin-no-scroll) body {
   display: block;
   margin-bottom: 10px;
   font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-weight: 600;
   color: #64748b;
 }
 
@@ -4247,7 +4231,7 @@ html:has(.admin-no-scroll) body {
 }
 
 .admin-theme-dark .warehouse-zone {
-  background: linear-gradient(180deg, #0f172a 0%, #111827 42%, #1e293b 100%);
+  background: #0f172a;
   border-color: rgba(64, 224, 208, 0.35);
   box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.8);
 }
@@ -4839,8 +4823,7 @@ html:has(.admin-no-scroll) body {
   padding: 0.85rem 1rem;
   border: 1.5px solid #e2e8f0;
   border-radius: 12px;
-  background: linear-gradient(135deg, #f8fafc 0%, #f0fdf9 100%);
-  box-shadow: 0 1px 4px rgba(15, 118, 110, 0.06);
+  background: #f8fafc;
 }
 
 .pro-event-timing-meta {
@@ -4946,9 +4929,7 @@ html:has(.admin-no-scroll) body {
 
 .ete2-label {
   font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-weight: 600;
   color: #64748b;
 }
 
@@ -4989,7 +4970,6 @@ html:has(.admin-no-scroll) body {
   background: #0f766e;
   border-color: #0f766e;
   color: #fff;
-  box-shadow: 0 1px 4px rgba(15, 118, 110, 0.2);
 }
 
 .ete2-btn-primary:hover {
@@ -5022,7 +5002,6 @@ html:has(.admin-no-scroll) body {
   background: #fff;
   border: 1.5px solid #e2e8f0;
   border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.1);
   min-width: 160px;
   overflow: hidden;
 }
@@ -5086,7 +5065,6 @@ html:has(.admin-no-scroll) body {
 }
 
 .ete2-card:hover {
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
 }
 
 .ete2-card.is-ready {
@@ -5118,7 +5096,7 @@ html:has(.admin-no-scroll) body {
   background: #334155;
   color: #fff;
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
@@ -5202,7 +5180,7 @@ html:has(.admin-no-scroll) body {
   background: #10b981;
   color: #fff;
   font-size: 0.65rem;
-  font-weight: 900;
+  font-weight: 600;
 }
 
 /* Remove team */
@@ -5258,7 +5236,6 @@ html:has(.admin-no-scroll) body {
   padding: 0.3rem 0.55rem;
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.82rem;
-  letter-spacing: 0.04em;
   background: #fff;
   color: #1e293b;
 }
@@ -5421,7 +5398,7 @@ html:has(.admin-no-scroll) body {
   font-size: 0.77rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s;
   white-space: nowrap;
 }
 
@@ -5592,7 +5569,7 @@ html:has(.admin-no-scroll) body {
   color: #cbd5e1;
   font-size: 0.9rem;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s;
 }
 
 .ete2-starter-btn:hover {
@@ -5669,7 +5646,7 @@ html:has(.admin-no-scroll) body {
   color: #cbd5e1;
   font-size: 1rem;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s;
 }
 
 .ete2-remove-member:hover:not(:disabled) {
@@ -5890,7 +5867,6 @@ html:has(.admin-no-scroll) body {
   border-color: #0f766e;
   background: #0f766e;
   color: #fff;
-  box-shadow: 0 1px 4px rgba(15, 118, 110, 0.2);
 }
 
 .ete-tool-btn-primary:hover {
@@ -5943,12 +5919,10 @@ html:has(.admin-no-scroll) body {
   border-radius: 12px;
   background: #fff;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
   transition: box-shadow 0.15s, border-color 0.15s;
 }
 
 .ete-team-card:hover {
-  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
 }
 
 .ete-team-card.is-ready {
@@ -5983,7 +5957,7 @@ html:has(.admin-no-scroll) body {
   background: #0f766e;
   color: #fff;
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
@@ -6010,9 +5984,7 @@ html:has(.admin-no-scroll) body {
 
 .ete-field-label {
   font-size: 0.66rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-weight: 600;
   color: #94a3b8;
 }
 
@@ -6041,7 +6013,6 @@ html:has(.admin-no-scroll) body {
 .ete-transponder-input {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.83rem;
-  letter-spacing: 0.04em;
 }
 
 /* ─── Collapsed summary ─── */
@@ -6080,7 +6051,7 @@ html:has(.admin-no-scroll) body {
   background: #10b981;
   color: #fff;
   font-size: 0.6rem;
-  font-weight: 900;
+  font-weight: 600;
   margin-inline-start: 0.25rem;
 }
 
@@ -6144,9 +6115,7 @@ html:has(.admin-no-scroll) body {
 
 .ete-members-head {
   font-size: 0.63rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-weight: 600;
   color: #94a3b8;
   margin-bottom: 0.4rem;
   padding: 0 0.15rem;
@@ -6301,7 +6270,7 @@ html:has(.admin-no-scroll) body {
 }
 
 .admin-modal-dark .pro-event-timing-system {
-  background: linear-gradient(135deg, #1e293b 0%, #0f2a26 100%);
+  background: #1e293b;
 }
 
 .admin-modal-dark .pro-event-decoder-badge {
@@ -6450,7 +6419,7 @@ html:has(.admin-no-scroll) body {
 
 .queue-team-name {
   font-size: 1rem;
-  font-weight: 800;
+  font-weight: 600;
   color: #0f172a;
 }
 
@@ -6552,7 +6521,7 @@ html:has(.admin-no-scroll) body {
 .champ-create-step-num {
   width: 1.6rem; height: 1.6rem; border-radius: 50%;
   background: var(--navy); color: #fff;
-  font-size: 0.75rem; font-weight: 800;
+  font-size: 0.75rem; font-weight: 600;
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0; margin-top: 0.1rem;
 }
@@ -6588,7 +6557,7 @@ html:has(.admin-no-scroll) body {
 
 .champ-points-editor { display: flex; flex-direction: column; gap: 0.5rem; }
 .champ-points-presets { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.champ-preset-btn { font-size: 0.72rem; padding: 0.2rem 0.55rem; border: 1px solid #e2e8f0; border-radius: 0.35rem; background: #f8fafc; cursor: pointer; color: #475569; transition: all 0.12s; }
+.champ-preset-btn { font-size: 0.72rem; padding: 0.2rem 0.55rem; border: 1px solid #e2e8f0; border-radius: 0.35rem; background: #f8fafc; cursor: pointer; color: #475569; transition: background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s; }
 .champ-preset-btn:hover { border-color: #0d9488; color: #0f766e; }
 .champ-preset-btn.is-active { background: #0d9488; border-color: #0d9488; color: #fff; }
 .champ-points-custom { display: flex; flex-direction: column; gap: 0.4rem; }
@@ -6597,21 +6566,21 @@ html:has(.admin-no-scroll) body {
 
 .champ-edit-view { display: flex; flex-direction: column; gap: 0; }
 .champ-edit-tabs { display: flex; border-bottom: 2px solid #e2e8f0; margin-bottom: 1rem; }
-.champ-edit-tab { padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 600; border: none; background: none; cursor: pointer; color: #64748b; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.15s; }
+.champ-edit-tab { padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 600; border: none; background: none; cursor: pointer; color: #64748b; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s; }
 .champ-edit-tab:hover { color: var(--navy); }
 .champ-edit-tab.active { color: var(--navy); border-bottom-color: var(--navy); }
 
 .champ-rounds-panel { display: flex; flex-direction: column; gap: 0.6rem; }
 .champ-round-row { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 1rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; flex-wrap: wrap; }
 .champ-round-info { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 0.6rem; }
-.champ-round-num { font-size: 0.72rem; font-weight: 800; color: #fff; background: var(--navy); padding: 0.15rem 0.45rem; border-radius: 0.25rem; flex-shrink: 0; margin-top: 0.1rem; }
+.champ-round-num { font-size: 0.72rem; font-weight: 600; color: #fff; background: var(--navy); padding: 0.15rem 0.45rem; border-radius: 0.25rem; flex-shrink: 0; margin-top: 0.1rem; }
 .champ-round-meta { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
 .champ-round-label { font-size: 0.875rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .champ-round-date { font-size: 0.7rem; color: #64748b; }
 .champ-round-count { font-size: 0.7rem; color: #94a3b8; }
 .champ-round-actions { display: flex; gap: 0.3rem; flex-shrink: 0; }
 
-.champ-action-btn { font-size: 0.72rem; padding: 0.25rem 0.6rem; border: 1px solid #e2e8f0; border-radius: 0.35rem; background: #fff; cursor: pointer; color: #475569; white-space: nowrap; transition: all 0.12s; text-decoration: none; display: inline-flex; align-items: center; gap: 0.2rem; }
+.champ-action-btn { font-size: 0.72rem; padding: 0.25rem 0.6rem; border: 1px solid #e2e8f0; border-radius: 0.35rem; background: #fff; cursor: pointer; color: #475569; white-space: nowrap; transition: background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s; text-decoration: none; display: inline-flex; align-items: center; gap: 0.2rem; }
 .champ-action-btn:hover { border-color: var(--navy); color: var(--navy); }
 .champ-action-btn.champ-action-delete:hover { border-color: #dc2626; color: #dc2626; }
 .champ-action-btn.is-active { background: var(--navy); border-color: var(--navy); color: #fff; }
@@ -6628,7 +6597,7 @@ html:has(.admin-no-scroll) body {
 .champ-section-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; margin-bottom: 0.25rem; display: block; }
 .champ-heat-import { display: flex; flex-direction: column; gap: 0.35rem; }
 .champ-heat-list { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.champ-heat-chip { font-size: 0.7rem; padding: 0.2rem 0.5rem; border: 1px solid #e2e8f0; border-radius: 0.3rem; background: #fff; cursor: pointer; color: #475569; transition: all 0.12s; }
+.champ-heat-chip { font-size: 0.7rem; padding: 0.2rem 0.5rem; border: 1px solid #e2e8f0; border-radius: 0.3rem; background: #fff; cursor: pointer; color: #475569; transition: background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s; }
 .champ-heat-chip:hover { border-color: var(--navy); color: var(--navy); }
 .champ-heat-chip:hover { border-color: #0d9488; background: #f0fdfa; color: #0f766e; }
 
@@ -6643,7 +6612,7 @@ html:has(.admin-no-scroll) body {
 .champ-result-name { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .champ-result-drivers { font-size: 0.68rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 35%; }
 .champ-result-controls { display: flex; gap: 0.15rem; flex-shrink: 0; }
-.champ-mv-btn { font-size: 0.7rem; padding: 0.1rem 0.3rem; border: 1px solid #e2e8f0; border-radius: 0.2rem; background: #f8fafc; cursor: pointer; color: #64748b; transition: all 0.1s; }
+.champ-mv-btn { font-size: 0.7rem; padding: 0.1rem 0.3rem; border: 1px solid #e2e8f0; border-radius: 0.2rem; background: #f8fafc; cursor: pointer; color: #64748b; transition: background-color 0.1s, border-color 0.1s, color 0.1s, opacity 0.1s; }
 .champ-mv-btn:hover:not(:disabled) { border-color: #0d9488; color: #0f766e; }
 .champ-mv-btn:disabled { opacity: 0.35; cursor: default; }
 .champ-mv-btn.champ-action-delete:hover { border-color: #dc2626; color: #dc2626; }
@@ -6659,7 +6628,7 @@ html:has(.admin-no-scroll) body {
 .champ-round-th { max-width: 6rem; overflow: hidden; text-overflow: ellipsis; }
 .champ-standings-table td { padding: 0.4rem 0.6rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
 .champ-standings-table tr.champ-leader td { background: #eff6ff; }
-.champ-td-pos { font-weight: 800; color: var(--navy); width: 2.5rem; }
+.champ-td-pos { font-weight: 600; color: var(--navy); width: 2.5rem; }
 .champ-td-name { font-weight: 600; min-width: 8rem; }
 .champ-td-pts strong { font-size: 0.95rem; color: #0f766e; }
 .champ-td-wins { color: #64748b; width: 2rem; text-align: center; }
@@ -6679,7 +6648,7 @@ html:has(.admin-no-scroll) body {
   padding: 0.6rem 0.9rem;
   border-radius: 10px;
   border: 1.5px solid rgba(251, 191, 36, 0.45);
-  background: linear-gradient(135deg, #1a1205 0%, #2d1f00 50%, #1a1205 100%);
+  background: #1a1205;
   color: #fbbf24;
   font-size: 0.82rem;
   font-weight: 600;
@@ -6687,23 +6656,21 @@ html:has(.admin-no-scroll) body {
   text-decoration: none;
   cursor: pointer;
   transition: background 0.18s, border-color 0.18s, box-shadow 0.18s, color 0.18s;
-  box-shadow: 0 1px 6px rgba(251, 191, 36, 0.10);
   box-sizing: border-box;
 }
 .btn-sidebar-championship-card:hover {
-  background: linear-gradient(135deg, #2d1f00 0%, #3d2900 50%, #2d1f00 100%);
+  background: #2d1f00;
   border-color: #fbbf24;
   color: #fde68a;
-  box-shadow: 0 2px 12px rgba(251, 191, 36, 0.25);
 }
 .btn-sidebar-champ-icon { font-size: 1rem; flex-shrink: 0; }
 .btn-sidebar-champ-label { flex: 1; }
 .admin-theme-dark .btn-sidebar-championship-card {
-  background: linear-gradient(135deg, #0d0a02 0%, #1c1400 50%, #0d0a02 100%);
+  background: #0d0a02;
   border-color: rgba(251, 191, 36, 0.35);
 }
 .admin-theme-dark .btn-sidebar-championship-card:hover {
-  background: linear-gradient(135deg, #1c1400 0%, #2a1d00 50%, #1c1400 100%);
+  background: #1c1400;
   border-color: #fbbf24;
 }
 
@@ -6711,13 +6678,13 @@ html:has(.admin-no-scroll) body {
 .btn-sidebar-upgrade-link {
   display: flex; align-items: center; justify-content: center; gap: 0.4rem;
   padding: 0.55rem 0.75rem; border-radius: 8px;
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+  background: #1a1a2e;
   border: 1.5px solid rgba(64, 224, 208, 0.4);
   color: #40e0d0; font-size: 0.82rem; font-weight: 700;
-  text-decoration: none; transition: all 0.15s;
+  text-decoration: none; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s;
 }
 .btn-sidebar-upgrade-link:hover {
-  background: linear-gradient(135deg, #000080 0%, #1a1a80 100%);
+  background: #000080;
   border-color: #40e0d0;
   color: #fff;
 }
@@ -6743,7 +6710,6 @@ html:has(.admin-no-scroll) body {
   color: var(--navy);
   margin-bottom: 0.4rem;
   letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 .sprint-heats-list {
   list-style: none;
@@ -6905,7 +6871,7 @@ html:has(.admin-no-scroll) body {
 .champ-page-list-header h2 {
   margin: 0 0 0.15rem;
   font-size: 1.15rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--navy);
 }
 
@@ -6926,7 +6892,7 @@ html:has(.admin-no-scroll) body {
 .champ-page-section-header h2 {
   margin: 0;
   font-size: 1.1rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--navy);
 }
 
@@ -6943,7 +6909,7 @@ html:has(.admin-no-scroll) body {
 .champ-page-detail-header h2 {
   margin: 0 0 0.3rem;
   font-size: 1.2rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--navy);
 }
 
@@ -7051,7 +7017,7 @@ html:has(.admin-no-scroll) body {
   color: #64748b;
   cursor: pointer;
   text-align: center;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s;
 }
 .btn-sidebar-license:hover { border-color: var(--navy); color: var(--navy); background: #f0f4ff; }
 
@@ -7061,7 +7027,7 @@ html:has(.admin-no-scroll) body {
   align-items: center;
   gap: 0.75rem;
   padding: 0.6rem 1rem;
-  background: linear-gradient(90deg, #eff6ff, #f5f3ff);
+  background: #eff6ff;
   border: 1px solid #c7d2fe;
   border-radius: 10px;
   margin-bottom: 0.65rem;
@@ -7159,3 +7125,21 @@ html:has(.admin-no-scroll) body {
 
 
 
+
+/* ── Shared language with the championship workspace ─────────────────────── */
+.admin-container, .admin-modal { font-family: Rubik, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.admin-container button, .admin-modal button { border-radius: 8px; }
+.admin-container :focus-visible, .admin-modal :focus-visible { outline: 2px solid var(--turquoise); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .admin-container button, .admin-container select, .admin-container input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) { min-height: 40px; }
+}
+
+/* Phone and tablet portrait: one column, the queue first, finger-sized controls */
+@media (max-width: 900px) {
+  .admin-workspace { grid-template-areas: "drivers" "pits" "sidebar"; }
+  .admin-jump { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px 0; background: #f5f6f8; }
+  .admin-jump button { min-height: 44px; border: 1px solid rgba(15, 23, 42, 0.16); background: #fff; color: var(--navy); font-weight: 600; }
+  .admin-container button, .admin-container select, .admin-container input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) { min-height: 40px; }
+  .admin-container input, .admin-container select { font-size: 16px; }
+}
+@media (min-width: 901px) { .admin-jump { display: none; } }

@@ -19,6 +19,7 @@ export default function RelayLive() {
   const [data, setData] = useState(null);
   const [online, setOnline] = useState(false);
   const [error, setError] = useState('');
+  const [open, setOpen] = useState('');
 
   // the stream always carries the live (or last live) session
   useEffect(() => {
@@ -79,7 +80,8 @@ export default function RelayLive() {
           </thead>
           <tbody>
             {session.rows.map((r) => (
-              <tr key={r.reg}>
+              <React.Fragment key={r.reg}>
+              <tr onClick={() => setOpen(open === r.reg ? '' : r.reg)} onKeyDown={(e) => { if (e.key === 'Enter') setOpen(open === r.reg ? '' : r.reg); }} tabIndex={0} aria-expanded={open === r.reg}>
                 <td className="relay-pos">{r.position}</td>
                 <td><span className="relay-kart">{r.kart}</span></td>
                 <td className="relay-name">
@@ -98,6 +100,15 @@ export default function RelayLive() {
                   </td>
                 )}
               </tr>
+              {open === r.reg && (
+                <tr className="relay-detail">
+                  <td colSpan={endurance ? 8 : 7}>
+                    ממוצע <b dir="ltr">{fmt(r.avgMs)}</b> · הקפות אחרונות
+                    <ol dir="ltr">{(r.recent || []).map((ms, i) => <li key={i} className={ms === r.bestMs ? 'relay-fastest' : ''}>{fmt(ms)}</li>)}</ol>
+                  </td>
+                </tr>
+              )}
+              </React.Fragment>
             ))}
           </tbody>
         </table>

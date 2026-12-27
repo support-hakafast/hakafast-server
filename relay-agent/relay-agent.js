@@ -8,6 +8,8 @@ const path = require('path');
 const { parseLine } = require('./rmonitor');
 
 const USAGE = `
+  node relay-agent.js --scan 192.168.1.50                              find the RMonitor port
+  node relay-agent.js --host 192.168.1.50 --port 50000 --record-only   only save the raw feed
   node relay-agent.js --host 192.168.1.50 --port 50000 --api https://YOUR-SERVER --token TOKEN --event-id ID
   node relay-agent.js --replay logs/file.log --speed 10 --api http://localhost:5000 --token TOKEN --event-id ID
 
@@ -18,16 +20,40 @@ const USAGE = `
 `;
 
 const args = {};
+
+if (process.argv.includes('--scan')) {
+  const host = process.argv[process.argv.indexOf('--scan') + 1];
+  if (!host) { console.error('usage: node relay-agent.js --scan ORBITS_IP'); process.exit(1); }
+  console.log(`[scan] ${host}: looking for a port that sends RMonitor lines (takes ~5s)`);
+  const ports = [50000, 60000, 50001, 50002, 50003, 50004, 50005, 50100, 4000, 3000, 2000];
+  Promise.all(ports.map((port) => new Promise((resolve) => {
+    const socket = net.connect({ host, port });
+    let text = '';
+    const done = () => { socket.destroy(); resolve({ port, text }); };
+    socket.on('data', (d) => { text += d; });
+    socket.on('error', done);
+    setTimeout(done, 5000);
+  }))).then((results) => {
+    const hits = results.filter((r) => /^\$[A-Z]/m.test(r.text));
+    console.log(hits.length ? `[scan] RMonitor found on port ${hits.map((h) => h.port).join(', ')}` : '[scan] nothing found. Is the RMonitor output enabled in Orbits, and is this laptop on the same network?');
+    process.exit(0);
+  });
+  return;
+}
+
+// --record-only true: just save the raw feed, no server needed
+const recordOnly = process.argv.includes('--record-only');
+if (recordOnly) process.argv.splice(process.argv.indexOf('--record-only'), 1);
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
 
 const token = args.token || process.env.HF_INGEST_TOKEN;
 const eventId = args['event-id'];
-if (!args.api || !token || !eventId || (!args.host && !args.replay)) {
+if (recordOnly ? !args.host : (!args.api || !token || !eventId || (!args.host && !args.replay))) {
   console.error(USAGE);
   process.exit(1);
 }
 
-const url = `${args.api.replace(/\/+$/, '')}/api/ingest/rmonitor`;
+const url = recordOnly ? '' : `${args.api.replace(/\/+$/, '')}/api/ingest/rmonitor`;
 const queue = [];
 const MAX_QUEUE = 200000;
 let sending = false;
@@ -35,6 +61,7 @@ let sent = 0;
 let lastError = '';
 
 function enqueue(line, at) {
+  if (recordOnly) return;
   const data = parseLine(line);
   if (!data) return;
   queue.push({ at, data });

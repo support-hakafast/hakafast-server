@@ -14,7 +14,8 @@ const { createLiveBroadcast } = require('./liveBroadcast');
 const { createAmbTranx160Decoder } = require('./ambTranx160');
 const { scanPitPhoto } = require('./pitPhotoScan');
 const security = require('./security');
-const { registerLiveTimingRelay } = require('./liveTimingRelay');
+const { registerLiveTimingRelay, createStorage } = require('./liveTimingRelay');
+const { createAccounts } = require('./accounts');
 
 let _pricingModule = null;
 function getPricingModule() {
@@ -1556,7 +1557,16 @@ app.post('/api/display-results', (req, res) => {
   return res.json({ success: true });
 });
 
-registerLiveTimingRelay(app, { pool });
+const accounts = createAccounts(createStorage(pool));
+accounts.register(app);
+registerLiveTimingRelay(app, {
+  pool,
+  accounts,
+  ownsChampionship: (userId, id) => globalChampionships.some((c) => c.id === id && c.ownerId === userId),
+});
+
+// A championship is visible to its owner only.
+const ownedBy = (user) => (user ? globalChampionships.filter((c) => c.ownerId === user.id) : []);
 
 // ── Championships ────────────────────────────────────────────────────────────
 
@@ -1576,20 +1586,22 @@ function keepEventPlans(next, existing) {
 
 // GET all championships — strips passwords, returns public view
 // Query: ?trackSlug=xxx  → also returns today's rounds for that track
-app.get('/api/championships', (req, res) => {
+app.get('/api/championships', async (req, res) => {
+  await accounts.ready;
+  const mine = ownedBy(accounts.userOf(req));
   const trackSlug = req.query.trackSlug || null;
   const today = new Date().toISOString().slice(0, 10);
-  const sanitized = globalChampionships.map((c) => {
-    const { adminPassword: _pw, ...pub } = c;
+  const sanitized = mine.map((c) => {
+    const { adminPassword: _pw, ownerId: _owner, ...pub } = c;
     return {
       ...pub,
       rounds: stripEventPlans(pub.rounds),
       ...(pub.divisions && { divisions: pub.divisions.map((d) => ({ ...d, rounds: stripEventPlans(d.rounds) })) }),
-      hasPassword: Boolean(_pw),
+      hasPassword: false,
     };
   });
   const todayRounds = trackSlug
-    ? globalChampionships.flatMap((c) =>
+    ? mine.flatMap((c) =>
         (c.rounds || [])
           .filter((r) => r.trackSlug === trackSlug && r.date === today)
           .map((r) => ({ championshipId: c.id, championshipName: c.name, round: { ...r, eventPlan: undefined } }))
@@ -1619,27 +1631,18 @@ function sendPasswordError(res, error) {
   return res.status(error === 'rate_limited' ? 429 : 200).json({ success: false, error });
 }
 
-// POST upsert a single championship: { championship, password }
-app.post('/api/championships', (req, res) => {
-  const { championship, password } = req.body || {};
+// POST upsert a single championship: { championship }
+app.post('/api/championships', accounts.requireUser, (req, res) => {
+  const { championship } = req.body || {};
   if (!championship || typeof championship.id !== 'string' || !championship.id || !championship.name) {
     return res.status(400).json({ success: false, error: 'invalid_body' });
   }
   const existing = globalChampionships.find((c) => c.id === championship.id);
-  if (existing) {
-    const error = checkChampionshipPassword(existing, password);
-    if (error) return sendPasswordError(res, error);
-  }
-  const { adminPassword: newPassword, hasPassword: _hp, ...fields } = championship;
-  const next = { ...existing, ...fields, updatedAt: Date.now() };
+  if (existing && existing.ownerId !== req.user.id) return res.status(404).json({ success: false, error: 'not_found' });
+  const { adminPassword: _pw, hasPassword: _hp, ownerId: _owner, ...fields } = championship;
+  const next = { ...existing, ...fields, ownerId: req.user.id, updatedAt: Date.now() };
   if (!existing) next.createdAt = Date.now();
   keepEventPlans(next, existing);
-  // Upgrade a legacy plain-text password once its owner has proved they know it.
-  if (existing?.adminPassword && !existing.adminPassword.startsWith('scrypt$')) {
-    next.adminPassword = security.hashPassword(existing.adminPassword);
-  }
-  // An empty adminPassword means "unchanged": GET never sends it, so clients post it back blank.
-  if (typeof newPassword === 'string' && newPassword) next.adminPassword = security.hashPassword(newPassword);
   globalChampionships = existing
     ? globalChampionships.map((c) => (c.id === existing.id ? next : c))
     : [...globalChampionships, next];
@@ -1647,30 +1650,32 @@ app.post('/api/championships', (req, res) => {
   return res.json({ success: true });
 });
 
-// DELETE a championship
-app.delete('/api/championships/:id', (req, res) => {
-  const id = req.params.id;
-  const existing = globalChampionships.find((c) => c.id === id);
-  if (!existing) return res.json({ success: false, error: 'not_found' });
-  const error = checkChampionshipPassword(existing, req.body?.password);
-  if (error) return sendPasswordError(res, error);
-  globalChampionships = globalChampionships.filter((c) => c.id !== id);
+app.delete('/api/championships/:id', accounts.requireUser, (req, res) => {
+  const existing = ownedBy(req.user).find((c) => c.id === req.params.id);
+  if (!existing) return res.status(404).json({ success: false, error: 'not_found' });
+  globalChampionships = globalChampionships.filter((c) => c !== existing);
   saveGlobalChampionships(globalChampionships);
   return res.json({ success: true });
 });
 
-// Verify championship admin password
-app.post('/api/championships/:id/verify-password', (req, res) => {
-  const existing = globalChampionships.find((c) => c.id === req.params.id);
-  if (!existing) return res.json({ success: false, error: 'not_found' });
-  const error = checkChampionshipPassword(existing, req.body?.password);
+// Championships created before accounts have no owner and are hidden. Whoever
+// knows the championship's password can move it into their account.
+app.post('/api/championships/claim', accounts.requireUser, (req, res) => {
+  const name = String(req.body?.name || '').trim();
+  const legacy = globalChampionships.find((c) => !c.ownerId && c.adminPassword && c.name === name);
+  if (!legacy) return res.json({ success: false, error: 'not_found' });
+  const error = checkChampionshipPassword(legacy, req.body?.password);
   if (error) return sendPasswordError(res, error);
+  legacy.ownerId = req.user.id;
+  delete legacy.adminPassword;
+  saveGlobalChampionships(globalChampionships);
   return res.json({ success: true });
 });
 
 // GET upcoming championship rounds for a track (calendar view for track admins)
 // Query: ?days=N (default 90) — how many days ahead to look
-app.get('/api/track-calendar/:trackSlug', (req, res) => {
+app.get('/api/track-calendar/:trackSlug', async (req, res) => {
+  await accounts.ready;
   const { trackSlug } = req.params;
   const days = Math.min(Math.max(parseInt(req.query.days, 10) || 90, 1), 365);
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -1686,7 +1691,7 @@ app.get('/api/track-calendar/:trackSlug', (req, res) => {
   }
 
   const entries = [];
-  for (const c of globalChampionships) {
+  for (const c of ownedBy(accounts.userOf(req))) {
     // Top-level rounds (may have divisionId if organizer assigned them to a league)
     for (const r of c.rounds || []) {
       if (r.trackSlug === trackSlug && roundInRange(r)) {

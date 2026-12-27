@@ -20,7 +20,6 @@ import BookingPage from './components/BookingPage.jsx';
 import EmbedBookingPage from './components/EmbedBookingPage.jsx';
 import EmbedLivePage from './components/EmbedLivePage.jsx';
 import TrackEmbedGuide from './components/TrackEmbedGuide.jsx';
-import RelayAdmin from './components/RelayAdmin.jsx';
 import RelayLive from './components/RelayLive.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
 import { fetchInstallConfig } from './utils/installMode.js';
@@ -66,7 +65,7 @@ function App() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/setup" element={<SetupWizard />} />
-              <Route path="/relay" element={<RelayAdmin />} />
+              <Route path="/relay" element={<Navigate to="/championship" replace />} />
               <Route path="/relay/live/:eventId" element={<RelayLive />} />
               <Route path="/admin" element={<AdminPanel />} />
               <Route path="/admin/:trackName" element={<AdminPanel />} />
