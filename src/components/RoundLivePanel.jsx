@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { fmt } from './RelayLive.jsx';
-import { useAccount } from './AccountGate.jsx';
 import TrackConnect from './TrackConnect.jsx';
 import '../assets/Relay.css';
 
@@ -70,7 +69,6 @@ async function readText(file) {
 export default function RoundLivePanel({ championship, roundKey, round, onResults }) {
   const { lang } = useLanguage();
   const x = TEXT[lang] || TEXT.he;
-  const { user } = useAccount();
   const [ids, setIds] = useState(null);
   const [relay, setRelay] = useState(null); // { champ, event }
   const [view, setView] = useState(null);
@@ -153,14 +151,13 @@ export default function RoundLivePanel({ championship, roundKey, round, onResult
 
   const session = view?.session;
   const isLive = session?.status === 'live';
-  const command = `node relay-agent.js --host ORBITS_IP --port 50000 --api ${window.location.origin} --token ${user.ingestToken} --event-id ${event.id}`;
   const flag = String(session?.flag || '').trim().toLowerCase();
 
   return (
     <div className="live-grid">
       {message && <p className="live-msg" role="status">{message}</p>}
 
-      <TrackConnect lang={lang} eventId={event.id} command={command} lastDataAt={session?.lastDataAt}
+      <TrackConnect lang={lang} eventId={event.id} lastDataAt={session?.lastDataAt}
         liveName={event.sessions.find((s) => s.id === event.liveSessionId && s.status === 'live')?.name}
         onStartPractice={() => createAndStart(`${x.practice} ${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`, 'practice')} />
 

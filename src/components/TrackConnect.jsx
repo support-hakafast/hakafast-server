@@ -5,21 +5,21 @@ const TEXT = {
     title: 'שידור מהמסלול', s1: 'הפעלת סשן', s1go: 'הפעל אימון עכשיו', s1on: 'פעיל:',
     s2: 'חיבור לשעון (Orbits)', find: 'חפש את Orbits ברשת', finding: 'מחפש, כ-10 שניות', demo: 'בדיקה בלי מסלול', connect: 'התחבר', sendingNow: 'משדר עכשיו', quiet: 'פתוח, שקט כרגע', none: 'Orbits לא נמצא. בדקו:', check1: 'הלפטופ ומחשב ה-Orbits באותו Wi-Fi או כבל רשת', check2: 'ב-Orbits מופעל Distribution ← Scoreboard Settings ← Enable Scoreboard Feed', check3: 'אין רשת ביניהם? חברו כבל רשת, או נתבו את שניהם לנקודה חמה של הטלפון', manual: 'הזנת כתובת ידנית', ip: 'כתובת IP', port: 'פורט',
     connecting: 'מתחבר', connected: 'מחובר, מחכה לנתונים', flowing: 'נתונים מגיעים', error: 'אין חיבור. מנסה שוב', isDemo: 'מצב בדיקה: נתונים מומצאים', stop: 'נתק', diag: 'העתקת פרטי תקלה', diagDone: 'הועתק. הדביקו בצ׳אט', first: 'קודם הפעילו סשן',
-    remote: 'את החיבור לשעון עושים מהלפטופ שמריץ את השרת, בכתובת localhost. אם השרת מרוחק, הריצו בלפטופ במסלול:',
+    remote: 'במחשב Windows שברשת המסלול ויש לו אינטרנט, מורידים את הקובץ ולוחצים עליו פעמיים. לא מתקינים כלום', download: 'הורדת קובץ החיבור', warn: 'אם Windows מזהיר: "מידע נוסף" ואז "הפעל בכל זאת". הקובץ אישי, לא לשתף',
     s3: 'קישור לנהגים', wifi: 'לטלפונים שמחוברים לאותו Wi-Fi', here: 'בכתובת הזאת', copy: 'העתקה', copied: 'הועתק', open: 'פתיחה',
   },
   en: {
     title: 'Broadcast from the track', s1: 'Start a session', s1go: 'Start practice now', s1on: 'Live:',
     s2: 'Connect to the timing (Orbits)', find: 'Find Orbits on the network', finding: 'Searching, about 10 seconds', demo: 'Test without a track', connect: 'Connect', sendingNow: 'sending now', quiet: 'open, quiet right now', none: 'Orbits was not found. Check:', check1: 'This laptop and the Orbits computer share a Wi-Fi or a network cable', check2: 'In Orbits: Distribution → Scoreboard Settings → Enable Scoreboard Feed', check3: 'No shared network? Join them with a cable or a phone hotspot', manual: 'Type the address', ip: 'IP address', port: 'Port',
     connecting: 'Connecting', connected: 'Connected, waiting for data', flowing: 'Data is arriving', error: 'No connection. Retrying', isDemo: 'Test mode: made-up data', stop: 'Disconnect', diag: 'Copy problem details', diagDone: 'Copied. Paste it in the chat', first: 'Start a session first',
-    remote: 'Connect from the laptop that runs the server, at localhost. If the server is remote, run this on the track laptop:',
+    remote: 'On a Windows computer on the track network with internet, download this file and double-click it. Nothing to install', download: 'Download the connector', warn: 'If Windows warns: More info, then Run anyway. The file is personal, do not share it',
     s3: 'Link for drivers', wifi: 'For phones on the same Wi-Fi', here: 'At this address', copy: 'Copy', copied: 'Copied', open: 'Open',
   },
   ar: {
     title: 'البث من الحلبة', s1: 'تشغيل جلسة', s1go: 'ابدأ تدريباً الآن', s1on: 'مباشرة:',
     s2: 'الاتصال بالتوقيت (Orbits)', find: 'ابحث عن Orbits في الشبكة', finding: 'جارٍ البحث، نحو 10 ثوانٍ', demo: 'تجربة بلا حلبة', connect: 'اتصال', sendingNow: 'يبث الآن', quiet: 'مفتوح وصامت حالياً', none: 'لم يُعثر على Orbits. تحققوا:', check1: 'هذا الحاسوب وحاسوب Orbits على نفس الشبكة', check2: 'في Orbits: Distribution ← Scoreboard Settings ← Enable Scoreboard Feed', check3: 'لا توجد شبكة مشتركة؟ صلوهما بكابل أو بنقطة اتصال الهاتف', manual: 'إدخال العنوان يدوياً', ip: 'عنوان IP', port: 'المنفذ',
     connecting: 'جارٍ الاتصال', connected: 'متصل، بانتظار البيانات', flowing: 'البيانات تصل', error: 'لا يوجد اتصال. إعادة المحاولة', isDemo: 'وضع التجربة: بيانات وهمية', stop: 'قطع', diag: 'نسخ تفاصيل المشكلة', diagDone: 'نُسخت. الصقوها في المحادثة', first: 'شغّلوا جلسة أولاً',
-    remote: 'اتصلوا من الحاسوب الذي يشغّل الخادم عبر localhost. إن كان الخادم بعيداً فشغّلوا هذا على حاسوب الحلبة:',
+    remote: 'على حاسوب Windows في شبكة الحلبة ومتصل بالإنترنت، نزّلوا الملف وانقروا مرتين. بلا تثبيت', download: 'تنزيل ملف الاتصال', warn: 'إذا حذّر Windows: معلومات إضافية ثم تشغيل على أي حال. الملف شخصي',
     s3: 'رابط للسائقين', wifi: 'للهواتف على نفس الشبكة', here: 'على هذا العنوان', copy: 'نسخ', copied: 'تم النسخ', open: 'فتح',
   },
 };
@@ -33,7 +33,7 @@ async function call(url, body) {
   }
 }
 
-export default function TrackConnect({ lang, eventId, liveName, lastDataAt, command, onStartPractice }) {
+export default function TrackConnect({ lang, eventId, liveName, lastDataAt, onStartPractice }) {
   const x = TEXT[lang] || TEXT.he;
   const [status, setStatus] = useState(null);
   const [found, setFound] = useState(null);
@@ -79,8 +79,8 @@ export default function TrackConnect({ lang, eventId, liveName, lastDataAt, comm
           {!status.local ? (
             <>
               <p>{x.remote}</p>
-              <code className="live-command" dir="ltr">{command}</code>
-              <button type="button" className="track-btn quiet" onClick={() => copy('command', command)}>{copied === 'command' ? x.copied : x.copy}</button>
+              <a className="track-btn" href={`/api/quick/connect/${eventId}`} download>{x.download}</a>
+              <p>{x.warn}</p>
             </>
           ) : connection ? (
             <>
