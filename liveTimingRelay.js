@@ -194,7 +194,8 @@ function buildRows(event, session, full = false) {
       kart: comp.number || reg,
       name: typed || map?.team || map?.driver || orbitsName || `קארט ${comp.number || reg}`,
       driver: !typed && map?.team ? map.driver : '',
-      className: map?.class || event.classes[comp.classId] || '',
+      // a permanent track shows names and times only (classes often reveal age)
+      className: event.track ? '' : map?.class || event.classes[comp.classId] || '',
       position: car.position,
       laps: car.laps || car.history.length,
       totalMs: car.totalMs,

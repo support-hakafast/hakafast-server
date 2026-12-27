@@ -109,7 +109,7 @@ table{width:100%;border-collapse:collapse;white-space:nowrap}th{position:sticky;
 td.no{background:#1a8f1a;color:#fff;text-align:right}td.best{background:#1a8f1a;color:#fff}
 .chart{height:150px;border-top:4px solid #ddd;overflow:auto;display:flex;gap:4px;padding:4px}
 .col{flex:none;width:36px;text-align:center}.col h4{margin:0;background:#888;color:#fff}.col span{display:block;border:2px solid #1a8f1a;margin-top:2px;font-weight:700}
-fieldset{margin:14px;max-width:420px}input[type=number]{width:80px}.err{color:#c00;font-weight:700}
+fieldset{margin:8px 0}dialog{width:380px;border:1px solid #888}dialog h4{margin:0 0 8px}.feedrow{display:flex;gap:30px;align-items:center;padding:16px;border-bottom:1px solid #ddd}.feedrow b{width:130px}.feedrow span{flex:1}.feedrow i{width:14px;height:14px;border-radius:50%;background:#d9230f}.feedrow i.on{background:#1a8f1a}input[type=number]{width:80px}.err{color:#c00;font-weight:700}
 footer{border-top:1px solid #ccc;background:#f0f0f0;padding:2px 8px}
 </style>
 <div class="menu"><span>File</span><span>View</span><span>Scoreboard</span><span>Tools</span><span>Help</span></div>
@@ -119,7 +119,7 @@ footer{border-top:1px solid #ccc;background:#f0f0f0;padding:2px 8px}
 <nav><button>Setup</button><button>Registration</button><button id="t1" class="on">Timing</button><button id="t2">Distribution</button><button>Processing</button><button>Championship</button></nav>
 <main>
 <aside id="a1"><h3>Select a Run</h3><b id="runsel">-</b><h3>Timing tasks</h3><button id="new">Create a new run</button><button>Edit run details</button><button>Clear results</button><h3>View tasks</h3><button>Show passing monitor</button><button>Show track chart</button><h3>Publish tasks</h3><button>Export passings</button><button>Print results</button></aside>
-<aside id="a2" hidden><h3>Scoreboard tasks</h3><button>Scoreboard Settings</button><h3>MYLAPS.com tasks</h3><button>Upload to MYLAPS.com</button></aside>
+<aside id="a2" hidden><h3>Scoreboard tasks</h3><button id="settings">Scoreboard settings</button><button>Hold Scoreboard feed</button><button>Refresh Scoreboard feed</button><button>Reset Scoreboard feed</button><h3>MYLAPS.com tasks</h3><button>Upload to MYLAPS.com</button></aside>
 <div class="page" id="timing">
 <div class="run"><span id="run">No run</span><span>Elapsed <span id="elapsed">0:00</span></span></div>
 <div class="flags"><button data-f="Green" title="Green flag" style="color:#1a8f1a">&#9873;</button><button data-f="Yellow" title="Yellow flag" style="color:#e0a800">&#9873;</button><button data-f="Red" title="Red flag" style="color:#d9230f">&#9873;</button><button data-f="Finish" title="Finish flag">&#127937;</button><button id="stop" title="Stop" style="color:#d9230f">&#9940;</button></div>
@@ -128,11 +128,17 @@ footer{border-top:1px solid #ccc;background:#f0f0f0;padding:2px 8px}
 <div class="chart" id="chart"></div>
 </div>
 <div class="page" id="dist" hidden>
-<fieldset><legend>Scoreboard Settings</legend>
-<p><label><input type="checkbox" id="feed"> Enable Scoreboard Feed</label></p>
-<p><b>TCP/IP</b></p><p>Host Information: <span id="ips"></span></p>
-<p><label>Port <input type="number" id="port" value="50000" min="1024" max="65535"></label></p><p class="err" id="err" dir="rtl"></p>
-</fieldset>
+<div class="run"><span>Select a run for on the scoreboard</span></div>
+<div class="feedrow"><b>Scoreboard feed</b><span id="host"></span><i id="dot"></i></div>
+<div class="feedrow"><b>XML Export</b><span></span><i></i></div>
+<div class="feedrow"><b>Web feed</b><span>Status: Idle</span><i></i></div>
+<p class="err" id="err" dir="rtl"></p>
+<dialog id="dlg"><h4>Scoreboard Settings</h4>
+<p><label><input type="checkbox" id="feed"> <b>Enable Scoreboard Feed</b></label></p>
+<fieldset><legend>Host Information</legend>
+<p><label>TCP/IP Port: <input type="number" id="port" value="50000" min="1024" max="65535"></label></p>
+<p>IP address: <span id="ips"></span></p></fieldset>
+<p style="text-align:right"><button id="ok">OK</button> <button id="cancel">Cancel</button></p></dialog>
 </div></main>
 <footer id="status"></footer>
 <script>
@@ -143,7 +149,10 @@ const post = (body) => fetch('/cmd', { method: 'POST', headers: { 'Content-Type'
 $('new').onclick = () => post({ action: 'start' });
 $('stop').onclick = () => post({ action: 'stop' });
 document.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => post({ action: 'flag', flag: b.dataset.f }); });
-$('feed').onchange = () => post({ action: 'feed', on: $('feed').checked, port: Number($('port').value) });
+let feed = {};
+$('settings').onclick = () => { $('feed').checked = feed.on; $('port').value = feed.port; $('dlg').showModal(); };
+$('cancel').onclick = () => $('dlg').close();
+$('ok').onclick = () => { $('dlg').close(); post({ action: 'feed', on: $('feed').checked, port: Number($('port').value) }); };
 const t = (ms) => { if (!ms) return ''; const m = Math.floor(ms / 60000); const sec = ((ms % 60000) / 1000).toFixed(3); return m ? m + ':' + sec.padStart(6, '0') : sec; };
 const row = (cells, classes = {}) => { const tr = document.createElement('tr'); cells.forEach((v, i) => { const td = tr.insertCell(); td.textContent = v; if (classes[i]) td.className = classes[i]; }); return tr; };
 async function refresh() {
@@ -157,9 +166,11 @@ async function refresh() {
   $('rows').replaceChildren(...s.cars.map((c, i) => row([i + 1, c.n, c.name, t(c.last), t(c.best), c.laps, t(c.total), i && c.best && lead.best ? t(c.best - lead.best) : ''], { 1: 'no' })));
   const most = Math.max(0, ...s.cars.map((c) => c.laps));
   $('chart').replaceChildren(...Array.from({ length: most }, (_, i) => { const d = document.createElement('div'); d.className = 'col'; const h = document.createElement('h4'); h.textContent = i + 1; d.append(h, ...s.cars.filter((c) => c.laps > i).map((c) => { const x = document.createElement('span'); x.textContent = c.n; return x; })); return d; }));
-  $('feed').checked = s.feed; if (s.feed) $('port').value = s.port;
+  feed = { on: s.feed, port: s.port };
+  $('dot').className = s.feed ? 'on' : '';
+  $('host').textContent = 'Host: ' + (s.ips[0] || 'localhost') + ':' + s.port;
   $('err').textContent = s.error; $('ips').textContent = s.ips.join(', ');
-  $('status').textContent = s.feed ? 'Scoreboard feed: port ' + s.port + ', ' + s.clients + ' connected' : 'Scoreboard feed: disabled (Distribution tab)';
+  $('status').textContent = s.feed ? 'Scoreboard feed: port ' + s.port + ', ' + s.clients + ' connected' : 'Scoreboard feed: disabled (Distribution tab, Scoreboard settings)';
 }
 setInterval(refresh, 1000); refresh();
 </script></html>`;
