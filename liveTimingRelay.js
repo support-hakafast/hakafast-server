@@ -60,8 +60,11 @@ function applyRecord(event, session, rec, at) {
   if (rec.type === 'init') { timing.afterInit = true; return; }
   if (rec.type === 'run') {
     const hasData = Object.values(timing.cars).some((c) => c.laps > 0);
-    if (timing.afterInit && hasData && timing.runId && rec.runId !== timing.runId) timing.nextRun = { id: rec.runId, name: rec.name };
-    else Object.assign(timing, { runId: rec.runId, runName: rec.name });
+    if (hasData && timing.runId && rec.runId !== timing.runId) timing.nextRun = { id: rec.runId, name: rec.name };
+    else {
+      delete timing.nextRun;
+      Object.assign(timing, { runId: rec.runId, runName: rec.name });
+    }
     return;
   }
   if (rec.type === 'heartbeat') {
@@ -72,10 +75,10 @@ function applyRecord(event, session, rec, at) {
 
   // After $I, Orbits either re-sends the same run (reconnect) or starts a new one:
   // the run id changes, lap counts drop, or an unknown car appears from lap zero.
-  if (timing.afterInit && rec.type !== 'best') {
+  if ((timing.afterInit || timing.nextRun) && rec.type !== 'best') {
     const known = timing.cars[rec.reg];
     const mostLaps = Math.max(0, ...Object.values(timing.cars).map((c) => c.laps));
-    const lower = rec.type === 'race' && (known ? (rec.laps || 0) < known.laps : (rec.laps || 0) <= 1 && mostLaps >= 3);
+    const lower = timing.afterInit && rec.type === 'race' && (known ? (rec.laps || 0) < known.laps : (rec.laps || 0) <= 1 && mostLaps >= 3);
     if (mostLaps > 0 && (timing.nextRun || lower)) return 'new-run';
   }
 
@@ -115,9 +118,28 @@ function cleanNames(input) {
   return names;
 }
 
+/** A finished session never changes; only a new run of Orbits gets through, into a new session. */
+function watchFinished(event, session, rec) {
+  const timing = session.timing;
+  if (rec?.type === 'competitor' || rec?.type === 'class') applyRecord(event, null, rec);
+  else if (rec?.type === 'init') timing.afterInit = true;
+  else if (rec?.type === 'run') {
+    if (timing.runId && rec.runId !== timing.runId) timing.nextRun = { id: rec.runId, name: rec.name };
+    else delete timing.nextRun;
+  } else if (rec?.type === 'race' || rec?.type === 'passing') {
+    const known = timing.cars[rec.reg];
+    // $I alone is not enough: a reconnect re-sends the run that was just finished
+    const restarted = timing.afterInit && rec.type === 'race' && (known ? (rec.laps || 0) < known.laps : (rec.laps || 0) <= 1);
+    return Boolean(timing.nextRun || restarted);
+  }
+  return false;
+}
+
 /** Store a record, closing the session and opening the next one when Orbits starts a new run. */
 function ingestRecord(event, session, rec, at) {
-  if (applyRecord(event, session, rec, at) !== 'new-run') return session;
+  if (session?.status === 'finished') {
+    if (!watchFinished(event, session, rec)) return session;
+  } else if (applyRecord(event, session, rec, at) !== 'new-run') return session;
   const run = session.timing.nextRun || { id: session.timing.runId, name: '' };
   const time = new Date(at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' });
   const base = run.name || session.name.replace(/ · \d{1,2}:\d{2}$/, '');
@@ -269,13 +291,13 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
     .then((docs) => docs.filter((d) => d.events).forEach((d) => championships.set(d.id, d)))
     .catch((err) => console.error('[relay] load failed:', err.message));
 
-  setInterval(() => {
-    for (const id of dirty) {
-      dirty.delete(id);
-      const doc = championships.get(id);
-      if (doc) storage.save(doc).catch((err) => { dirty.add(id); console.error('[relay] save failed:', err.message); });
-    }
-  }, 3000).unref();
+  const flush = () => Promise.all([...dirty].map((id) => {
+    dirty.delete(id);
+    const doc = championships.get(id);
+    return doc && storage.save(doc).catch((err) => { dirty.add(id); console.error('[relay] save failed:', err.message); });
+  }));
+  setInterval(flush, 3000).unref();
+  for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => flush().finally(() => process.exit(0)));
 
   function findEvent(eventId) {
     for (const championship of championships.values()) {
@@ -325,11 +347,15 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
   setInterval(() => viewers.forEach((set) => set.forEach((res) => res.write(': ping\n\n'))), 25000).unref();
 
   function ingest(championship, event, records, sessionId) {
-    const session = event.sessions.find((s) => s.id === (sessionId || event.liveSessionId) && s.status !== 'finished') || null;
+    // with nothing live, the last finished session waits for Orbits to start the next run
+    const session = sessionId
+      ? event.sessions.find((s) => s.id === sessionId && s.status !== 'finished') || null
+      : event.sessions.find((s) => s.id === event.liveSessionId && s.status !== 'finished')
+        || (!event.liveSessionId && event.sessions.find((s) => s.id === event.lastSessionId && s.status === 'finished')) || null;
     let current = session;
     for (const item of records) current = ingestRecord(event, current, item.data, item.at);
     touch(championship, event);
-    return current;
+    return current?.status === 'finished' ? null : current;
   }
 
   const bearer = (req) => String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');

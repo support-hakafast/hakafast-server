@@ -15,7 +15,7 @@ const USAGE = `
 
   --session-id ID   pin the feed to one session (normally omit: the admin screen picks the live session)
   --log-dir DIR     raw log folder (default ./logs)
-  --encoding NAME   text encoding of the feed (default utf-8; try windows-1255 for garbled Hebrew)
+  --encoding NAME   text encoding of the feed (default: UTF-8 or Windows-1255, detected per line)
   The token can also come from the HF_INGEST_TOKEN environment variable.
 `;
 
@@ -99,7 +99,15 @@ setInterval(flush, 250);
 function connect(logStream) {
   let buffer = '';
   let delay = connect.delay || 1000;
-  const decoder = new TextDecoder(args.encoding || 'utf-8');
+  // without --encoding: read raw bytes, then UTF-8 or Windows-1255 (Hebrew) line by line
+  const decoder = args.encoding ? new TextDecoder(args.encoding) : null;
+  const strict = new TextDecoder('utf-8', { fatal: true });
+  const hebrew = new TextDecoder('windows-1255');
+  const readText = (line) => {
+    if (args.encoding) return line;
+    const bytes = Buffer.from(line, 'latin1');
+    try { return strict.decode(bytes); } catch { return hebrew.decode(bytes); }
+  };
   const socket = net.connect({ host: args.host, port: Number(args.port || 50000) });
   socket.setTimeout(30000); // Orbits sends a heartbeat every second; silence means a dead link
   socket.on('connect', () => {
@@ -108,11 +116,11 @@ function connect(logStream) {
     console.log(`[orbits] connected to ${args.host}:${args.port || 50000} (read-only)`);
   });
   socket.on('data', (chunk) => {
-    buffer += decoder.decode(chunk, { stream: true });
+    buffer += decoder ? decoder.decode(chunk, { stream: true }) : chunk.toString('latin1');
     const lines = buffer.split(/\r\n|\n|\r/);
     buffer = lines.pop();
     const at = new Date().toISOString();
-    for (const line of lines) {
+    for (const line of lines.map(readText)) {
       if (!line.trim()) continue;
       logStream.write(`${at}\t${line}\n`);
       enqueue(line, at);

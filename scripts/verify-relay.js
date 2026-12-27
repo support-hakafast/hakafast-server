@@ -52,4 +52,18 @@ assert.deepStrictEqual(Object.keys(current.timing.cars), ['9']);
 assert.strictEqual(buildRows(night, current)[0].avgMs, 49000);
 assert.strictEqual(buildRows(night, current)[0].name, 'Dana', 'prepared names reach the new heat');
 assert.deepStrictEqual(night.queue.map((h) => h.title), ['Final 3']);
+// Finish pressed while Orbits keeps running, then a new run without $I: nothing dropped, nothing overwritten
+const s0 = { id: 'a', name: 'Heat 1', type: 'practice', status: 'live', timing: emptyTiming() };
+const day = { roster: {}, classes: {}, teams: [], sessions: [s0], liveSessionId: 'a', lastSessionId: 'a' };
+let at = s0;
+const go = (line) => { at = ingestRecord(day, at, parseLine(line), '2026-01-01T10:00:00Z'); };
+['$B,1,"Heat 1"', '$G,1,"7",5,"00:05:00.000"'].forEach(go);
+s0.status = 'finished';
+day.liveSessionId = null;
+['$I,"1","x"', '$B,1,"Heat 1"', '$G,1,"7",5,"00:05:00.000"'].forEach(go); // reconnect re-sends the finished run
+assert.strictEqual(day.sessions.length, 1);
+['$B,2,"Heat 2"', '$G,1,"7",1,"00:01:00.000"'].forEach(go);
+assert.strictEqual(day.sessions.length, 2);
+['$B,3,"Heat 3"', '$G,1,"7",1,"00:01:00.000"'].forEach(go); // no $I
+assert.deepStrictEqual(day.sessions.map((x) => x.timing.cars['7'].laps), [5, 1, 1]);
 console.log('relay: all checks passed');

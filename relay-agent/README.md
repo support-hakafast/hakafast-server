@@ -48,6 +48,9 @@ node relay-agent.js --host 127.0.0.1 --port 50000 --record-only
 
 ה-Agent רק קורא מהזרם. Orbits ממשיך לעבוד כרגיל.
 
+## מדמה Orbits להדגמה
+`node relay-agent/orbits-sim.js` ואז `http://localhost:8090`: מסך תזמון עם מקצים, ובלשונית Distribution התיבה Enable Scoreboard Feed. משדר פרוטוקול אמיתי, כך שקובץ החיבור מתחבר אליו כמו ל-Orbits. נתונים מומצאים.
+
 ## סימולציה בבית
 בסיבוב: הפעלת סשן ← "סימולציה מקובץ לוג" (אפשר להתחיל עם `sample-endurance.log`, נתונים מומצאים).
 או מהמחשב:

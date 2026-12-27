@@ -23,6 +23,26 @@ function Find-Orbits {
   return $null
 }
 
+# Orbits may send Hebrew as UTF-8 or as Windows-1255: read raw bytes and decide line by line
+$raw = [Text.Encoding]::GetEncoding(28591)
+$utf8 = New-Object Text.UTF8Encoding($false, $true)
+function Read-Text($s) {
+  $bytes = $raw.GetBytes($s)
+  try { $utf8.GetString($bytes) } catch { [Text.Encoding]::GetEncoding(1255).GetString($bytes) }
+}
+
+function Send-Queue {
+  while ($queue.Count) {
+    $n = [Math]::Min($queue.Count, 500)
+    try { Send-Lines ($queue.GetRange(0, $n)) }
+    catch { Write-Host "`nNo internet, will retry: $($_.Exception.Message)"; break }
+    $queue.RemoveRange(0, $n)
+    $script:sent += $n
+    Write-Host -NoNewline "`rSent $sent lines   "
+  }
+  if ($queue.Count -gt 20000) { $queue.RemoveRange(0, $queue.Count - 20000) }
+}
+
 function Send-Lines($lines) {
   $quoted = foreach ($l in $lines) { '"' + (($l -replace '\\', '\\') -replace '"', '\"' -replace '[\x00-\x1F]', ' ') + '"' }
   $body = '{"eventId":"' + $eventId + '","lines":[' + ($quoted -join ',') + ']}'
@@ -51,24 +71,23 @@ while ($true) {
   try {
     $client = New-Object Net.Sockets.TcpClient($ip, [int]$port)
     $client.ReceiveTimeout = 30000
-    $reader = New-Object IO.StreamReader($client.GetStream(), [Text.Encoding]::UTF8)
+    $reader = New-Object IO.StreamReader($client.GetStream(), $raw)
     Write-Host "Connected to ${ip}:$port. Keep this window open."
     $last = Get-Date
     while ($null -ne ($line = $reader.ReadLine())) {
       if ($line.Trim()) {
+        $line = Read-Text $line
         [void]$queue.Add($line)
         Add-Content -LiteralPath $log -Value ((Get-Date).ToUniversalTime().ToString('o') + "`t" + $line) -Encoding UTF8
       }
       if ($queue.Count -and ((Get-Date) - $last).TotalMilliseconds -ge 800) {
         $last = Get-Date
-        $n = [Math]::Min($queue.Count, 500)
-        try { Send-Lines ($queue.GetRange(0, $n)); $queue.RemoveRange(0, $n); $sent += $n; Write-Host -NoNewline "`rSent $sent lines   " }
-        catch { Write-Host "`nNo internet, will retry: $($_.Exception.Message)" }
-        if ($queue.Count -gt 20000) { $queue.RemoveRange(0, $queue.Count - 20000) }
+        Send-Queue
       }
     }
     $client.Close()
   } catch { Write-Host "`n$($_.Exception.Message)" }
+  Send-Queue # the last lines before Orbits closed
   Write-Host "Disconnected, retrying..."
   Start-Sleep -Seconds 3
 }
