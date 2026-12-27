@@ -220,6 +220,9 @@ async function migrateDB() {
     return;
   }
   try {
+    // base tables, so an empty database works too
+    await pool.query(`CREATE TABLE IF NOT EXISTS drivers (id SERIAL PRIMARY KEY, track_id INT, full_name VARCHAR(160), driver_level VARCHAR(50), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE (track_id, full_name));`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS current_heat (id SERIAL PRIMARY KEY, track_id INT, kart_number VARCHAR(20), driver_name VARCHAR(160), driver_level VARCHAR(50), last_lap_time VARCHAR(20), best_lap_time VARCHAR(20), lap_count INT DEFAULT 0);`);
     await pool.query(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS phone VARCHAR(50);`);
     await pool.query(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS email VARCHAR(100);`);
     await pool.query(`ALTER TABLE current_heat ADD COLUMN IF NOT EXISTS lap_count INT DEFAULT 0;`);

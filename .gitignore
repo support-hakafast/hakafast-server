@@ -4,3 +4,4 @@ docs/
 .env
 .env.*
 relay-agent/logs/
+.neon
