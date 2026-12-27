@@ -21,6 +21,7 @@ import EmbedBookingPage from './components/EmbedBookingPage.jsx';
 import EmbedLivePage from './components/EmbedLivePage.jsx';
 import TrackEmbedGuide from './components/TrackEmbedGuide.jsx';
 import RelayLive from './components/RelayLive.jsx';
+import QuickTest from './components/QuickTest.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
 import { fetchInstallConfig } from './utils/installMode.js';
 
@@ -67,6 +68,8 @@ function App() {
               <Route path="/setup" element={<SetupWizard />} />
               <Route path="/relay" element={<Navigate to="/championship" replace />} />
               <Route path="/relay/live/:eventId" element={<RelayLive />} />
+              <Route path="/live/:track/:eventId" element={<RelayLive />} />
+              <Route path="/quick" element={<QuickTest />} />
               <Route path="/admin" element={<AdminPanel />} />
               <Route path="/admin/:trackName" element={<AdminPanel />} />
               <Route path="/admin.html" element={<AdminPanel />} />

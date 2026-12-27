@@ -16,6 +16,8 @@ const { scanPitPhoto } = require('./pitPhotoScan');
 const security = require('./security');
 const { registerLiveTimingRelay, createStorage } = require('./liveTimingRelay');
 const { createAccounts } = require('./accounts');
+const { registerTrackBridge } = require('./trackBridge');
+const { registerQuickTest } = require('./quickTest');
 
 let _pricingModule = null;
 function getPricingModule() {
@@ -1559,11 +1561,19 @@ app.post('/api/display-results', (req, res) => {
 
 const accounts = createAccounts(createStorage(pool));
 accounts.register(app);
-registerLiveTimingRelay(app, {
+const relay = registerLiveTimingRelay(app, {
   pool,
   accounts,
   ownsChampionship: (userId, id) => globalChampionships.some((c) => c.id === id && c.ownerId === userId),
 });
+
+registerTrackBridge(app, {
+  accounts,
+  ownsEvent: (userId, eventId) => relay.ownsEvent(userId, eventId),
+  logDir: require('path').join(process.env.HF_DATA_DIR || require('os').homedir(), 'relay-logs'),
+});
+
+registerQuickTest(app, { accounts, relay, pool });
 
 // A championship is visible to its owner only.
 const ownedBy = (user) => (user ? globalChampionships.filter((c) => c.ownerId === user.id) : []);

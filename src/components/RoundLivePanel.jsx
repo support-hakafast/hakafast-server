@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { fmt } from './RelayLive.jsx';
 import { useAccount } from './AccountGate.jsx';
+import TrackConnect from './TrackConnect.jsx';
 import '../assets/Relay.css';
 
 const TEXT = {
@@ -10,7 +11,7 @@ const TEXT = {
     start: 'הפעל', finish: 'סיים', reset: 'איפוס', restore: 'שחזור', toResults: 'העברה לתוצאות', add: 'הוספה', name: 'שם הסשן',
     practice: 'אימון', qualifying: 'דירוג', sprint: 'ספרינט', endurance: 'סיבולת', ready: 'ממתין', live: 'פעיל', finished: 'הסתיים',
     nothing: 'אין סשן פעיל. לחצו "הפעל" על אחד הסשנים', waiting: 'ממתין לנתונים מהמסלול', lastData: 'נתון אחרון',
-    setup: 'חיבור למסלול וקהל', link: 'קישור לקהל', copy: 'העתקה', copied: 'הועתק', agent: 'הפקודה למחשב במסלול (בתוך התיקייה relay-agent). החליפו את ORBITS_IP',
+    setup: 'לוגו וצבע', link: 'קישור לקהל', copy: 'העתקה', copied: 'הועתק', agent: 'הפקודה למחשב במסלול (בתוך התיקייה relay-agent). החליפו את ORBITS_IP',
     logo: 'לוגו', color: 'צבע', teams: 'קבוצות וקארטים', teamsHint: 'הדביקו מ-Excel. כותרות: קארט, טרנספונדר, קבוצה, נהג, קטגוריה. הטעינה מחליפה את הטבלה',
     load: 'טעינת טבלה', unmapped: 'זוהו במסלול בלי שיוך', namePrompt: 'שם קבוצה או נהג לקארט', loaded: 'שורות נטענו',
     sim: 'סימולציה מקובץ לוג', speed: 'מהירות', stop: 'עצירה',
@@ -24,7 +25,7 @@ const TEXT = {
     start: 'Start', finish: 'Finish', reset: 'Reset', restore: 'Restore', toResults: 'Send to results', add: 'Add', name: 'Session name',
     practice: 'Practice', qualifying: 'Qualifying', sprint: 'Sprint', endurance: 'Endurance', ready: 'Ready', live: 'Live', finished: 'Finished',
     nothing: 'No live session. Press Start on one', waiting: 'Waiting for data from the track', lastData: 'Last data',
-    setup: 'Track and audience', link: 'Audience link', copy: 'Copy', copied: 'Copied', agent: 'Command for the track laptop (inside relay-agent). Replace ORBITS_IP',
+    setup: 'Logo and color', link: 'Audience link', copy: 'Copy', copied: 'Copied', agent: 'Command for the track laptop (inside relay-agent). Replace ORBITS_IP',
     logo: 'Logo', color: 'Color', teams: 'Teams and karts', teamsHint: 'Paste from Excel. Headers: kart, transponder, team, driver, class. Loading replaces the table',
     load: 'Load table', unmapped: 'Seen on track, not mapped', namePrompt: 'Team or driver for kart', loaded: 'rows loaded',
     sim: 'Replay a log file', speed: 'Speed', stop: 'Stop',
@@ -38,7 +39,7 @@ const TEXT = {
     start: 'تشغيل', finish: 'إنهاء', reset: 'تصفير', restore: 'استعادة', toResults: 'نقل إلى النتائج', add: 'إضافة', name: 'اسم الجلسة',
     practice: 'تدريب', qualifying: 'تأهيل', sprint: 'سبرينت', endurance: 'تحمل', ready: 'جاهزة', live: 'مباشرة', finished: 'انتهت',
     nothing: 'لا توجد جلسة مباشرة. اضغطوا تشغيل', waiting: 'بانتظار بيانات الحلبة', lastData: 'آخر بيانات',
-    setup: 'الحلبة والجمهور', link: 'رابط الجمهور', copy: 'نسخ', copied: 'تم النسخ', agent: 'الأمر لحاسوب الحلبة (داخل relay-agent). استبدلوا ORBITS_IP',
+    setup: 'الشعار واللون', link: 'رابط الجمهور', copy: 'نسخ', copied: 'تم النسخ', agent: 'الأمر لحاسوب الحلبة (داخل relay-agent). استبدلوا ORBITS_IP',
     logo: 'الشعار', color: 'اللون', teams: 'الفرق والسيارات', teamsHint: 'الصقوا من Excel. العناوين: kart, transponder, team, driver, class. التحميل يستبدل الجدول',
     load: 'تحميل الجدول', unmapped: 'ظهرت في الحلبة دون ربط', namePrompt: 'اسم الفريق أو السائق للسيارة', loaded: 'صفوف حُمّلت',
     sim: 'محاكاة من ملف سجل', speed: 'السرعة', stop: 'إيقاف',
@@ -77,7 +78,6 @@ export default function RoundLivePanel({ championship, roundKey, round, onResult
   const [csv, setCsv] = useState('');
   const [custom, setCustom] = useState({ name: '', type: 'qualifying' });
   const [speed, setSpeed] = useState(10);
-  const [copied, setCopied] = useState(false);
 
   const api = useCallback(async (path, method = 'GET', body) => {
     try {
@@ -153,13 +153,16 @@ export default function RoundLivePanel({ championship, roundKey, round, onResult
 
   const session = view?.session;
   const isLive = session?.status === 'live';
-  const link = `${window.location.origin}/relay/live/${event.id}`;
   const command = `node relay-agent.js --host ORBITS_IP --port 50000 --api ${window.location.origin} --token ${user.ingestToken} --event-id ${event.id}`;
   const flag = String(session?.flag || '').trim().toLowerCase();
 
   return (
     <div className="live-grid">
       {message && <p className="live-msg" role="status">{message}</p>}
+
+      <TrackConnect lang={lang} eventId={event.id} command={command} lastDataAt={session?.lastDataAt}
+        liveName={event.sessions.find((s) => s.id === event.liveSessionId && s.status === 'live')?.name}
+        onStartPractice={() => createAndStart(`${x.practice} ${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`, 'practice')} />
 
       <section className={`live-card live-now${isLive ? ` is-live live-flag-${flag || 'none'}` : ''}`}>
         {!isLive ? <p>{x.nothing}</p> : (
@@ -241,15 +244,6 @@ export default function RoundLivePanel({ championship, roundKey, round, onResult
 
       <details className="live-card">
         <summary>{x.setup}</summary>
-        <p>{x.link}: <a href={link} target="_blank" rel="noreferrer" dir="ltr">{link}</a></p>
-        <div className="live-row">
-          <button type="button" className="live-btn quiet" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopied(true))}>{copied ? x.copied : x.copy}</button>
-        </div>
-        <p>{x.agent}</p>
-        <code className="live-command" dir="ltr">{command}</code>
-        <div className="live-row">
-          <button type="button" className="live-btn quiet" onClick={() => navigator.clipboard?.writeText(command).then(() => setCopied(true))}>{x.copy}</button>
-        </div>
         <div className="live-row">
           <label>{x.logo} <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files[0]; if (!f) return; const reader = new FileReader(); reader.onload = () => act(`/championships/${champ.id}`, 'PATCH', { logo: reader.result }); reader.readAsDataURL(f); }} /></label>
           <label>{x.color} <input type="color" value={champ.color} onChange={(e) => act(`/championships/${champ.id}`, 'PATCH', { color: e.target.value })} /></label>

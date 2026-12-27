@@ -76,6 +76,7 @@ export default function AccountGate({ children }) {
         {error && <p className="account-error" role="alert">{error}</p>}
         <button type="submit">{mode === 'login' ? x.login : x.register}</button>
         <button type="button" className="account-switch" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>{mode === 'login' ? x.toRegister : x.toLogin}</button>
+        <a className="account-quick" href="/quick">{lang === 'en' ? 'Quick test without sign-up' : lang === 'ar' ? 'تجربة سريعة بلا تسجيل' : 'בדיקה מהירה בלי הרשמה'}</a>
         <LanguageSwitcher />
       </form>
     </div>

@@ -1,35 +1,36 @@
+/* Audience screen in the HAKAFAST theme: navy header, turquoise accent, light table that reads in sunlight */
 .relay {
-  --relay-brand: #e10600;
+  --relay-brand: #000080;
   height: 100dvh;
   overflow: auto;
-  background: #0b0d12;
-  color: #f3f5f9;
+  background: #f5f6f8;
+  color: #0f172a;
+  font-family: Rubik, "Segoe UI", system-ui, sans-serif;
 }
-.relay-head { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 4px solid var(--relay-brand); }
-.relay-head img { height: 48px; max-width: 96px; object-fit: contain; }
-.relay-head h1 { margin: 0; font-size: 1.15rem; }
-.relay-head p { margin: 0; color: #a5adbd; font-size: 0.85rem; }
+.relay-head { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: #000080; color: #fff; border-bottom: 4px solid #40e0d0; }
+.relay-head img { height: 40px; max-width: 96px; object-fit: contain; }
+.relay-head img.relay-hf { height: 36px; width: auto; background: #fff; border-radius: 8px; padding: 2px 4px; }
+.relay-head h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+.relay-head p { margin: 0; color: #d6dcff; font-size: 0.82rem; }
 .relay-clock { margin-inline-start: auto; text-align: end; display: grid; gap: 2px; }
-.relay-clock strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
-.relay-flag { font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; background: #252a36; }
-.relay-flag--green { background: #13753c; }
-.relay-flag--yellow { background: #d9a400; color: #111; }
-.relay-flag--red { background: #b3151a; }
+.relay-clock strong { font-size: 1.3rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.relay-flag { font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; background: #fff; color: #000080; white-space: nowrap; }
+.relay-flag--green { background: #13753c; color: #fff; }
+.relay-flag--yellow { background: #f0b400; color: #111; }
+.relay-flag--red { background: #b3151a; color: #fff; }
 .relay-tabs { display: flex; gap: 0.4rem; padding: 0.5rem 1rem; overflow-x: auto; }
-.relay button { font: inherit; border: 0; border-radius: 6px; padding: 0.45rem 0.8rem; background: var(--relay-brand); color: #fff; cursor: pointer; white-space: nowrap; }
-.relay button:disabled { opacity: 0.45; cursor: default; }
-.relay-tabs button, .relay button.ghost { background: #252a36; }
-.relay-tabs button.on { background: var(--relay-brand); }
-.relay-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.relay-table th { font-size: 0.75rem; font-weight: 600; color: #a5adbd; }
-.relay-table th, .relay-table td { padding: 0.45rem 0.35rem; text-align: center; border-bottom: 1px solid #1e232e; }
+.relay button { font: inherit; min-height: 40px; border: 1px solid rgba(15, 23, 42, 0.14); border-radius: 8px; padding: 0 0.9rem; background: #fff; color: #000080; cursor: pointer; white-space: nowrap; }
+.relay-tabs button.on { background: var(--relay-brand); border-color: var(--relay-brand); color: #fff; }
+.relay-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; background: #fff; }
+.relay-table th { font-size: 0.75rem; font-weight: 600; color: #475569; }
+.relay-table th, .relay-table td { padding: 0.55rem 0.35rem; text-align: center; border-bottom: 1px solid #e6e9f0; }
 .relay-table .relay-name { text-align: start; font-weight: 600; }
-.relay-table small { display: block; font-weight: 400; font-size: 0.72rem; color: #a5adbd; }
+.relay-table small { display: block; font-weight: 400; font-size: 0.72rem; color: #64748b; }
 .relay-pos { font-weight: 700; }
-.relay-kart { display: inline-block; min-width: 2.2em; padding: 1px 4px; border-radius: 4px; background: var(--relay-brand); font-weight: 700; }
-.relay-fastest { color: #c084fc; font-weight: 700; }
-.relay-pit { color: #ffd34d; font-weight: 700; }
-.relay-empty, .relay-note { text-align: center; color: #a5adbd; padding: 1.5rem 1rem; }
+.relay-kart { display: inline-block; min-width: 2.2em; padding: 1px 4px; border-radius: 4px; background: var(--relay-brand); color: #fff; font-weight: 700; }
+.relay-fastest { color: #7e22ce; font-weight: 700; }
+.relay-pit { color: #92600a; font-weight: 700; }
+.relay-empty, .relay-note { text-align: center; color: #475569; padding: 1.5rem 1rem; }
 .relay-note { font-size: 0.75rem; padding-top: 0.5rem; }
 
 .relay-admin { padding: 1rem; }
@@ -67,6 +68,39 @@
 .live-command { display: block; padding: 8px; border-radius: 8px; background: #0b0d12; color: #e2e8f0; font-size: 12px; overflow-wrap: anywhere; text-align: left; }
 
 .relay-table tbody tr:not(.relay-detail) { cursor: pointer; }
-.relay-detail td { color: #a5adbd; font-size: 0.82rem; }
+.relay-detail td { color: #475569; background: #f5f6f8; font-size: 0.82rem; }
 .relay-detail ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
-.relay-detail li { padding: 2px 8px; border-radius: 4px; background: #1a1f2b; }
+.relay-detail li { padding: 2px 8px; border-radius: 4px; background: #fff; border: 1px solid #e6e9f0; }
+
+/* Race-night connection: three steps, one obvious button at a time */
+.track-steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; }
+.track-steps > li { counter-increment: step; position: relative; display: grid; gap: 8px; justify-items: start; padding-block: 16px; padding-inline-start: 44px; border-top: 1px solid var(--cp-line); min-width: 0; }
+.track-steps > li > * { max-width: 100%; }
+.track-steps > li::before { content: counter(step); position: absolute; inset-inline-start: 0; top: 14px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 14px; border: 1px solid var(--cp-line); color: var(--cp-sub); }
+.track-steps > li.current::before { background: var(--navy); border-color: var(--navy); color: #fff; }
+.track-steps > li.done::before { content: "✓"; background: #17804a; border-color: #17804a; color: #fff; }
+.track-steps h5 { margin: 0; font-size: 15px; font-weight: 600; }
+.track-steps ul { margin: 4px 0 0; padding-inline-start: 20px; font-size: 13px; color: var(--cp-sub); }
+.track-btn { font: inherit; font-size: 15px; font-weight: 500; min-height: 44px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--navy); border-radius: 8px; background: var(--navy); color: #fff; cursor: pointer; text-decoration: none; transition: background-color 120ms ease-out; }
+.track-btn:hover { background: #14148f; }
+.track-btn.quiet { background: #fff; color: var(--navy); border-color: var(--cp-line); }
+.track-btn.quiet:hover { background: #eef0f7; }
+.track-btn:disabled { opacity: 0.45; cursor: default; }
+.track-found, .track-link { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; width: 100%; }
+.track-found span, .track-link > span:first-child { display: grid; min-width: 0; overflow-wrap: anywhere; justify-items: start; }
+.track-found small, .track-link small { font-size: 12px; color: var(--cp-muted); }
+.track-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.track-state::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #c98a00; }
+.track-state.flowing::before { background: #17804a; }
+.track-state.error::before { background: #b3151a; }
+@media (max-width: 600px) { .track-steps .track-btn { flex: 1 1 auto; } .track-steps > li { padding-inline-start: 40px; } }
+
+.account-quick { display: grid; place-items: center; min-height: 44px; border: 1px solid rgba(15, 23, 42, 0.16); border-radius: 8px; color: #000080; text-decoration: none; }
+.quick-page { min-height: 100dvh; max-width: 560px; margin-inline: auto; padding: 16px; display: grid; gap: 12px; align-content: start; font-family: Rubik, "Segoe UI", system-ui, sans-serif; }
+.quick-page header { display: grid; justify-items: center; gap: 4px; }
+.quick-page header img { height: 40px; width: auto; }
+.quick-page h1 { margin: 0; font-size: 22px; font-weight: 600; }
+.quick-page header p { margin: 0; font-size: 13px; color: #475569; }
+.quick-form label { display: grid; gap: 4px; font-size: 13px; font-weight: 500; }
+.quick-form input { min-height: 44px; font-size: 16px; }
+.quick-link { text-align: left; overflow-wrap: anywhere; }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import HakafastLogo from './HakafastLogo.jsx';
 import '../assets/Relay.css';
 
 const TYPE_LABEL = { practice: 'אימון', qualifying: 'דירוג', sprint: 'ספרינט', endurance: 'סיבולת' };
@@ -48,8 +49,9 @@ export default function RelayLive() {
   const flag = String(session?.flag || '').toLowerCase();
 
   return (
-    <div className="relay" dir="rtl" style={{ '--relay-brand': data.championship.color }}>
+    <div className="relay" dir="rtl" style={data.championship.color && data.championship.color !== '#e10600' ? { '--relay-brand': data.championship.color } : undefined}>
       <header className="relay-head">
+        <HakafastLogo to="/" className="relay-hf" />
         {data.championship.logo && <img src={data.championship.logo} alt="" />}
         <div>
           <h1>{data.championship.name}</h1>

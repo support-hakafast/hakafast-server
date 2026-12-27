@@ -261,6 +261,7 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
   function findEvent(eventId) {
     for (const championship of championships.values()) {
       const event = championship.events.find((e) => e.id === eventId);
+      if (championship.expires && championship.expires < Date.now()) continue;
       if (event) return { championship, event };
     }
     return null;
@@ -333,7 +334,7 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
       : (Array.isArray(lines) ? lines.map((l) => ({ at: new Date().toISOString(), data: parseLine(l) })) : null);
     if (!list) return res.status(400).json({ success: false, error: 'invalid_body' });
     if (replays.has(eventId)) return res.status(409).json({ success: false, error: 'replay_running' });
-    const session = ingest(found.championship, found.event, list.filter(Boolean), sessionId);
+    const session = ingest(found.championship, found.event, list.filter((item) => item?.data), sessionId);
     return res.json({ success: true, received: list.length, sessionId: session?.id || null });
   });
 
@@ -496,6 +497,34 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
     replays.set(event.id, setTimeout(step, 0));
     return { lines: items.length };
   }));
+
+  async function createQuick(user, { name, track }) {
+    await loaded;
+    const c2 = {
+      id: newId(), ref: '', ownerId: user.id, quick: true, createdAt: Date.now(), expires: user.expires || 0,
+      name: text(name) || 'בדיקה מהירה', track: text(track), logo: '', color: '#e10600', events: [],
+    };
+    const session = { id: newId(), name: 'אימון', type: 'practice', status: 'live', pitLapSec: 0, timing: emptyTiming() };
+    const event = { id: newId(), ref: '', name: c2.track, sessions: [session], teams: [], roster: {}, classes: {}, liveSessionId: session.id, lastSessionId: session.id };
+    c2.events.push(event);
+    championships.set(c2.id, c2);
+    touch(c2, event);
+    return { eventId: event.id, name: c2.name, track: c2.track };
+  }
+
+  async function listQuick(ownerId) {
+    await loaded;
+    return [...championships.values()]
+      .filter((c2) => c2.quick && c2.ownerId === ownerId && !(c2.expires && c2.expires < Date.now()))
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((c2) => ({ eventId: c2.events[0].id, name: c2.name, track: c2.track }));
+  }
+
+  return {
+    createQuick,
+    listQuick,
+    ownsEvent: (userId, eventId) => findEvent(eventId)?.championship.ownerId === userId,
+  };
 }
 
 module.exports = { registerLiveTimingRelay, createStorage, applyRecord, ingestRecord, buildRows, parseTeamsCsv, emptyTiming };

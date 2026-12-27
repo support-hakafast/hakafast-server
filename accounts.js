@@ -11,11 +11,12 @@ function createAccounts(storage) {
     .then((docs) => { doc = docs.find((d) => d.id === DOC_ID) || doc; })
     .catch((err) => console.error('[accounts] load failed:', err.message));
   const limit = security.createRateLimiter({ windowMs: 60_000, max: 10 });
-  const publicUser = (u) => ({ id: u.id, email: u.email, ingestToken: u.ingestToken });
-  const byId = (id) => doc.users.find((u) => u.id === id) || null;
+  const expired = (u) => Boolean(u.expires) && u.expires < Date.now();
+  const publicUser = (u) => ({ id: u.id, email: u.email, guest: Boolean(u.guest), ingestToken: u.ingestToken });
+  const byId = (id) => doc.users.find((u) => u.id === id && !expired(u)) || null;
 
   const userOf = (req) => byId(req.session?.ownerId);
-  const byIngestToken = (token) => doc.users.find((u) => security.timingSafeEqualStr(token, u.ingestToken)) || null;
+  const byIngestToken = (token) => doc.users.find((u) => !expired(u) && security.timingSafeEqualStr(token, u.ingestToken)) || null;
 
   async function requireUser(req, res, next) {
     await ready;
@@ -32,6 +33,16 @@ function createAccounts(storage) {
       req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000;
       return res.json({ success: true, user: publicUser(user) });
     });
+  }
+
+  /** A one-day account with no email or password, for trying the system. */
+  async function createGuest(req) {
+    const user = { id: crypto.randomUUID(), email: '', guest: true, expires: Date.now() + 24 * 60 * 60 * 1000, ingestToken: crypto.randomBytes(24).toString('hex') };
+    doc.users = [...doc.users.filter((u) => !expired(u)), user];
+    await storage.save(doc);
+    await new Promise((resolve, reject) => req.session.regenerate((err) => (err ? reject(err) : resolve())));
+    req.session.ownerId = user.id;
+    return user;
   }
 
   function register(app) {
@@ -67,7 +78,7 @@ function createAccounts(storage) {
     app.post('/api/account/logout', (req, res) => req.session.destroy(() => res.json({ success: true })));
   }
 
-  return { register, requireUser, userOf, byIngestToken, ready };
+  return { register, requireUser, userOf, byIngestToken, createGuest, ready };
 }
 
 module.exports = { createAccounts };
