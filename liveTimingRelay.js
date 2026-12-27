@@ -20,6 +20,16 @@ function median(values) {
   return s.length ? s[Math.floor(s.length / 2)] : null;
 }
 
+const dayOf = (at) => new Date(at).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }); // YYYY-MM-DD
+
+/** Keep a finished heat's own competitors: Orbits reuses registration numbers in later heats. */
+const snapshot = (event, session) => Object.fromEntries(Object.keys(session.timing.cars).map((reg) => [reg, event.roster[reg]]).filter(([, c]) => c));
+
+function closeSession(event, session) {
+  session.status = 'finished';
+  session.roster ||= snapshot(event, session);
+}
+
 const average = (values) => (values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null);
 
 /** A lap far above the car's usual pace is a pit stop. Slow laps under yellow/red are ignored. */
@@ -57,11 +67,19 @@ function applyRecord(event, session, rec, at) {
 
   const timing = session.timing;
   timing.lastDataAt = at;
-  if (rec.type === 'init') { timing.afterInit = true; return; }
+  if (rec.type === 'init') {
+    timing.afterInit = true;
+    session.roster ||= snapshot(event, session);
+    return;
+  }
   if (rec.type === 'run') {
     const hasData = Object.values(timing.cars).some((c) => c.laps > 0);
-    if (hasData && timing.runId && rec.runId !== timing.runId) timing.nextRun = { id: rec.runId, name: rec.name };
-    else {
+    if (hasData && timing.runId && rec.runId !== timing.runId) {
+      timing.nextRun = { id: rec.runId, name: rec.name };
+      session.roster ||= snapshot(event, session);
+    } else {
+      delete session.roster; // same run after all
+      if (session.autoName && !hasData && rec.name) session.name = rec.name;
       delete timing.nextRun;
       Object.assign(timing, { runId: rec.runId, runName: rec.name });
     }
@@ -82,6 +100,7 @@ function applyRecord(event, session, rec, at) {
     if (mostLaps > 0 && (timing.nextRun || lower)) return 'new-run';
   }
 
+  session.startedAt ||= at;
   const car = (timing.cars[rec.reg] ||= newCar());
   if (rec.type === 'race') {
     car.position = rec.position;
@@ -145,7 +164,7 @@ function ingestRecord(event, session, rec, at) {
   const base = run.name || session.name.replace(/ · \d{1,2}:\d{2}$/, '');
   const next = { id: newId(), name: `${base} · ${time}`, type: session.type, status: 'live', pitLapSec: session.pitLapSec, timing: { ...emptyTiming(), runId: run.id, runName: run.name } };
   takeNextNames(event, next);
-  session.status = 'finished';
+  closeSession(event, session);
   delete session.timing.nextRun;
   session.timing.afterInit = false;
   event.sessions.push(next);
@@ -163,10 +182,10 @@ function findMapping(event, competitor) {
     || null;
 }
 
-function buildRows(event, session) {
+function buildRows(event, session, full = false) {
   const byBest = session.type === 'practice' || session.type === 'qualifying';
   const rows = Object.entries(session.timing.cars).map(([reg, car]) => {
-    const comp = event.roster[reg] || { number: reg };
+    const comp = session.roster?.[reg] || event.roster[reg] || { number: reg };
     const map = findMapping(event, comp);
     const orbitsName = [comp.firstName, comp.lastName].filter(Boolean).join(' ');
     const typed = session.names?.[comp.number || reg] || ''; // typed during this session
@@ -188,6 +207,7 @@ function buildRows(event, session) {
       pitLostMs: car.pits.reduce((sum, p) => sum + (p.lostMs || 0), 0),
       inPitLap: Boolean(car.history.at(-1)?.pit),
       swaps: car.swaps.length,
+      ...(full ? { allLaps: car.history.map((l) => ({ ms: l.ms, pit: l.pit })) } : {}),
     };
   });
   const last = Number.MAX_SAFE_INTEGER;
@@ -257,7 +277,8 @@ function createStorage(pool) {
     const ready = pool.query('CREATE TABLE IF NOT EXISTS live_relay (id VARCHAR(32) PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)');
     ready.catch((err) => console.error('[relay] table error:', err.message));
     return {
-      async load() { await ready; return (await pool.query('SELECT data FROM live_relay')).rows.map((r) => r.data); },
+      async load() { await ready; return (await pool.query("SELECT data FROM live_relay WHERE id NOT LIKE 'day-%'")).rows.map((r) => r.data); },
+      async get(id) { await ready; return (await pool.query('SELECT data FROM live_relay WHERE id = $1', [id])).rows[0]?.data || null; },
       async save(doc) {
         await ready;
         await pool.query('INSERT INTO live_relay (id, data) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP', [doc.id, JSON.stringify(doc)]);
@@ -269,7 +290,11 @@ function createStorage(pool) {
   fs.mkdirSync(dir, { recursive: true });
   return {
     async load() {
-      return fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
+      return fs.readdirSync(dir).filter((f) => f.endsWith('.json') && !f.startsWith('day-')).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
+    },
+    async get(id) {
+      const file = path.join(dir, `${id}.json`);
+      return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
     },
     async save(doc) {
       const file = path.join(dir, `${doc.id}.json`);
@@ -298,6 +323,48 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
   }));
   setInterval(flush, 3000).unref();
   for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => flush().finally(() => process.exit(0)));
+
+  // A track runs for years: heats of past days move to one document per day.
+  const dayId = (event, date) => `day-${event.id}-${date}`;
+  let archiving = false;
+  async function archive() {
+    if (archiving) return;
+    archiving = true;
+    const today = dayOf(Date.now());
+    try {
+      for (const championship of championships.values()) {
+        for (const event of championship.events.filter((e) => e.track)) {
+          const old = event.sessions.filter((s) => s.startedAt && dayOf(s.startedAt) < today
+            && (s.status === 'finished' || dayOf(s.timing.lastDataAt || s.startedAt) < today));
+          for (const date of new Set(old.map((s) => dayOf(s.startedAt)))) {
+            const moved = old.filter((s) => dayOf(s.startedAt) === date);
+            moved.forEach((s) => { if (s.status !== 'finished') closeSession(event, s); });
+            const doc = (await storage.get(dayId(event, date))) || { id: dayId(event, date), sessions: [] };
+            doc.sessions = [...doc.sessions.filter((s) => !moved.some((m) => m.id === s.id)), ...moved];
+            await storage.save(doc); // only then drop them from the live document
+            event.sessions = event.sessions.filter((s) => !moved.includes(s));
+            event.days = [...new Set([...(event.days || []), date])];
+            if (moved.some((s) => s.id === event.liveSessionId)) event.liveSessionId = null;
+            if (moved.some((s) => s.id === event.lastSessionId)) event.lastSessionId = null;
+            if (!event.sessions.length) {
+              const next = trackSession();
+              event.sessions.push(next);
+              event.liveSessionId = next.id;
+              event.lastSessionId = next.id;
+            }
+            touch(championship, event);
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[relay] archive failed:', err.message);
+    } finally {
+      archiving = false;
+    }
+  }
+  const trackSession = () => ({ id: newId(), name: 'מקצה', autoName: true, type: 'practice', status: 'live', pitLapSec: 0, timing: emptyTiming() });
+  loaded.then(archive);
+  setInterval(archive, 60000).unref();
 
   function findEvent(eventId) {
     for (const championship of championships.values()) {
@@ -401,6 +468,55 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
     send(res, found.championship, found.event);
     req.on('close', () => set.delete(res));
     return undefined;
+  });
+
+  // ── History ── every heat by date, with every lap
+  const heatsOf = (event) => event.sessions.filter((s) => s.startedAt && Object.keys(s.timing.cars).length);
+
+  app.get('/api/relay/events/:eventId/days', async (req, res) => {
+    await loaded;
+    const found = findEvent(req.params.eventId);
+    if (!found) return res.status(404).json({ success: false, error: 'unknown_event' });
+    const days = new Set([...(found.event.days || []), ...heatsOf(found.event).map((s) => dayOf(s.startedAt))]);
+    return res.json({ success: true, days: [...days].sort().reverse() });
+  });
+
+  app.get('/api/relay/events/:eventId/days/:date', async (req, res) => {
+    await loaded;
+    const found = findEvent(req.params.eventId);
+    const { date } = req.params;
+    if (!found || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(404).json({ success: false, error: 'unknown_event' });
+    const { event } = found;
+    try {
+      const stored = (await storage.get(dayId(event, date)))?.sessions || [];
+      const current = heatsOf(event).filter((s) => dayOf(s.startedAt) === date);
+      const sessions = [...stored.filter((s) => !current.some((c) => c.id === s.id)), ...current]
+        .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+        .map((s) => ({ id: s.id, name: s.name, type: s.type, status: s.status, startedAt: s.startedAt, rows: buildRows(event, s, true) }));
+      return res.json({ success: true, sessions });
+    } catch (err) {
+      console.error('[relay] history failed:', err.message);
+      return res.status(503).json({ success: false, error: 'unavailable' });
+    }
+  });
+
+  // ── Permanent track ── one link that never expires
+  app.get('/api/tracks', admin, (req, res) => {
+    res.json({ success: true, tracks: [...championships.values()].filter((c) => c.isTrack && own(req, c)).map((c) => ({ eventId: c.events[0].id, name: c.name })) });
+  });
+
+  app.post('/api/tracks', admin, (req, res) => {
+    const name = text(req.body?.name);
+    if (req.user.guest) return res.status(403).json({ success: false, error: 'account_required' });
+    if (!name) return res.status(400).json({ success: false, error: 'invalid' });
+    if ([...championships.values()].filter((c) => c.isTrack && own(req, c)).length >= 10) return res.status(400).json({ success: false, error: 'too_many' });
+    const c = { id: newId(), ref: '', ownerId: req.user.id, isTrack: true, name, logo: '', color: '#e10600', events: [] };
+    const session = trackSession();
+    const event = { id: newId(), ref: '', track: true, name: '', sessions: [session], teams: [], roster: {}, classes: {}, liveSessionId: session.id, lastSessionId: session.id };
+    c.events.push(event);
+    championships.set(c.id, c);
+    touch(c, event);
+    return res.json({ success: true, eventId: event.id });
   });
 
   // ── Names ── owner, or anyone holding the event's edit key
@@ -569,9 +685,10 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
       event.liveSessionId = session.id;
       event.lastSessionId = session.id;
     } else if (action === 'finish') {
-      session.status = 'finished';
+      closeSession(event, session);
       if (event.liveSessionId === session.id) event.liveSessionId = null;
     } else if (action === 'reset') {
+      delete session.startedAt;
       session.previousRun = { at: new Date().toISOString(), cars: session.timing.cars };
       session.timing = emptyTiming();
     } else if (action === 'restore' && session.previousRun) {

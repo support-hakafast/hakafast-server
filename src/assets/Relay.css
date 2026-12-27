@@ -117,3 +117,6 @@
 .orbits-help { font-size: 13px; color: #475569; }
 .orbits-help summary { cursor: pointer; min-height: 32px; font-weight: 500; }
 .orbits-help ol { margin: 4px 0 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+
+.relay-heat { margin: 20px 12px 6px; font-size: 1.05rem; }
+.relay-tabs select { font: inherit; padding: 6px 10px; background: #fff; color: #111; border: 1px solid #ccc; border-radius: 8px; }

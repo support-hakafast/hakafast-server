@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import HakafastLogo from './HakafastLogo.jsx';
+import RelayHistory from './RelayHistory.jsx';
 import '../assets/Relay.css';
 
 const TYPE_LABEL = { practice: 'אימון', qualifying: 'דירוג', sprint: 'ספרינט', endurance: 'סיבולת' };
@@ -21,6 +22,8 @@ export default function RelayLive() {
   const [online, setOnline] = useState(false);
   const [error, setError] = useState('');
   const [open, setOpen] = useState('');
+
+  const [history, setHistory] = useState(false);
 
   // the stream always carries the live (or last live) session
   useEffect(() => {
@@ -66,13 +69,14 @@ export default function RelayLive() {
       </header>
 
       <nav className="relay-tabs">
-        <button type="button" className={picked ? '' : 'on'} onClick={() => setPicked('')}>חי</button>
+        <button type="button" className={picked || history ? '' : 'on'} onClick={() => { setPicked(''); setHistory(false); }}>חי</button>
+        <button type="button" className={history ? 'on' : ''} onClick={() => setHistory(true)}>היסטוריה</button>
         {data.sessions.map((s) => (
-          <button type="button" key={s.id} className={picked === s.id ? 'on' : ''} onClick={() => setPicked(s.id)}>{s.name}</button>
+          <button type="button" key={s.id} className={picked === s.id && !history ? 'on' : ''} onClick={() => { setPicked(s.id); setHistory(false); }}>{s.name}</button>
         ))}
       </nav>
 
-      {!session?.rows?.length ? <p className="relay-empty">אין עדיין נתונים</p> : (
+      {history ? <RelayHistory eventId={eventId} /> : !session?.rows?.length ? <p className="relay-empty">אין עדיין נתונים</p> : (
         <table className="relay-table">
           <thead>
             <tr>

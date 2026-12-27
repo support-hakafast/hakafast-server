@@ -66,4 +66,11 @@ assert.strictEqual(day.sessions.length, 1);
 assert.strictEqual(day.sessions.length, 2);
 ['$B,3,"Heat 3"', '$G,1,"7",1,"00:01:00.000"'].forEach(go); // no $I
 assert.deepStrictEqual(day.sessions.map((x) => x.timing.cars['7'].laps), [5, 1, 1]);
+// the next heat's $A arrives before its first lap: the finished heat keeps its own names
+const h1 = { id: 'h', name: 'Heat 1', type: 'practice', status: 'live', timing: emptyTiming() };
+const two = { roster: {}, classes: {}, teams: [], sessions: [h1], liveSessionId: 'h', lastSessionId: 'h' };
+let cur = h1;
+['$B,1,"Heat 1"', '$A,"7","7",1,"Dana","","ISR",1', '$G,1,"7",3,"00:03:00.000"', '$I,"1","x"', '$B,2,"Heat 2"', '$A,"7","7",1,"Ron","","ISR",1', '$G,1,"7",1,"00:01:00.000"']
+  .forEach((l) => { cur = ingestRecord(two, cur, parseLine(l), '2026-01-01T10:00:00Z'); });
+assert.deepStrictEqual(two.sessions.map((x) => buildRows(two, x)[0].name), ['Dana', 'Ron']);
 console.log('relay: all checks passed');

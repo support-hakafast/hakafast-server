@@ -104,6 +104,8 @@ export default function QuickTest() {
         <button type="submit" className={`track-btn${current ? ' quiet' : ''}`}>פתיחת בדיקה</button>
       </form>
 
+      <a className="track-btn quiet" href="/track">מסלול קבוע עם היסטוריה (בחשבון)</a>
+
       {events.length > 1 && (
         <section className="live-card">
           <h4>בדיקות קודמות</h4>
