@@ -1056,11 +1056,15 @@ export default function ChampionshipPage() {
   async function persist(championship, password) {
     setSaving(true);
     try {
-      await fetch('/api/championships', {
+      const res = await fetch('/api/championships', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ championship, password }),
       });
+      const data = await res.json();
+      if (!data.success) window.alert(t('champ_editor_wrong_pw'));
+      // Remember a new or changed password for the following saves.
+      else if (championship.adminPassword) writeSession(championship.id, true, championship.adminPassword);
     } catch { /* ignore */ } finally { setSaving(false); }
   }
 
@@ -1093,16 +1097,17 @@ export default function ChampionshipPage() {
     const updated = { ...selected, ...patch, updatedAt: Date.now() };
     setSelected(updated);
     setChampionships((prev) => prev.map((c) => c.id === updated.id ? updated : c));
-    persist(updated, selected.adminPassword || settingsPassword || readSessionPw(selected.id));
+    persist(updated, readSessionPw(selected.id));
   }
 
   async function deleteChampionship(id) {
-    const c = championships.find((x) => x.id === id);
-    await fetch(`/api/championships/${id}`, {
+    const res = await fetch(`/api/championships/${id}`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: c?.adminPassword || '' }),
+      body: JSON.stringify({ password: readSessionPw(id) }),
     });
+    const data = await res.json();
+    if (!data.success) { window.alert(t('champ_editor_wrong_pw')); return; }
     setChampionships((prev) => prev.filter((x) => x.id !== id));
     if (selected?.id === id) { setView('list'); setSelected(null); }
   }

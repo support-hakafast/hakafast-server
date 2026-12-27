@@ -1582,36 +1582,50 @@ app.get('/api/championships', (req, res) => {
   return res.json({ success: true, championships: sanitized, todayRounds });
 });
 
-// POST upsert a single championship OR bulk-replace all (legacy modal format)
+// Failed password attempts per championship. Keyed on the id, not the caller's IP,
+// because X-Forwarded-For is client-controlled. Only failures count, so saving stays unlimited.
+const champFailures = new Map();
+
+// Returns null when allowed, otherwise the error code to send.
+function checkChampionshipPassword(champ, password) {
+  if (!champ.adminPassword) return null;
+  const now = Date.now();
+  let entry = champFailures.get(champ.id);
+  if (!entry || now > entry.resetAt) entry = { count: 0, resetAt: now + 60_000 };
+  if (entry.count >= 10) return 'rate_limited';
+  if (typeof password === 'string' && security.verifyPassword(password, champ.adminPassword)) return null;
+  entry.count += 1;
+  champFailures.set(champ.id, entry);
+  return 'bad_password';
+}
+
+function sendPasswordError(res, error) {
+  return res.status(error === 'rate_limited' ? 429 : 200).json({ success: false, error });
+}
+
+// POST upsert a single championship: { championship, password }
 app.post('/api/championships', (req, res) => {
-  const body = req.body || {};
-
-  // Bulk replace (legacy ChampionshipModal format: { championships: [...] })
-  if (Array.isArray(body.championships)) {
-    globalChampionships = body.championships.map((c) => ({
-      ...c,
-      updatedAt: Date.now(),
-      createdAt: c.createdAt || Date.now(),
-    }));
-    saveGlobalChampionships(globalChampionships);
-    return res.json({ success: true });
-  }
-
-  // Single upsert (ChampionshipPage format: { championship, password })
-  const { championship } = body;
-  if (!championship || !championship.name) {
+  const { championship, password } = req.body || {};
+  if (!championship || typeof championship.id !== 'string' || !championship.id || !championship.name) {
     return res.status(400).json({ success: false, error: 'invalid_body' });
   }
   const existing = globalChampionships.find((c) => c.id === championship.id);
   if (existing) {
-    if (existing.adminPassword && body.password !== existing.adminPassword) {
-      return res.json({ success: false, error: 'bad_password' });
-    }
-    const updated = { ...existing, ...championship, id: existing.id, updatedAt: Date.now() };
-    globalChampionships = globalChampionships.map((c) => c.id === existing.id ? updated : c);
-  } else {
-    globalChampionships = [...globalChampionships, { ...championship, createdAt: Date.now(), updatedAt: Date.now() }];
+    const error = checkChampionshipPassword(existing, password);
+    if (error) return sendPasswordError(res, error);
   }
+  const { adminPassword: newPassword, hasPassword: _hp, ...fields } = championship;
+  const next = { ...existing, ...fields, updatedAt: Date.now() };
+  if (!existing) next.createdAt = Date.now();
+  // Upgrade a legacy plain-text password once its owner has proved they know it.
+  if (existing?.adminPassword && !existing.adminPassword.startsWith('scrypt$')) {
+    next.adminPassword = security.hashPassword(existing.adminPassword);
+  }
+  // An empty adminPassword means "unchanged": GET never sends it, so clients post it back blank.
+  if (typeof newPassword === 'string' && newPassword) next.adminPassword = security.hashPassword(newPassword);
+  globalChampionships = existing
+    ? globalChampionships.map((c) => (c.id === existing.id ? next : c))
+    : [...globalChampionships, next];
   saveGlobalChampionships(globalChampionships);
   return res.json({ success: true });
 });
@@ -1621,9 +1635,8 @@ app.delete('/api/championships/:id', (req, res) => {
   const id = req.params.id;
   const existing = globalChampionships.find((c) => c.id === id);
   if (!existing) return res.json({ success: false, error: 'not_found' });
-  if (existing.adminPassword && req.body?.password !== existing.adminPassword) {
-    return res.json({ success: false, error: 'bad_password' });
-  }
+  const error = checkChampionshipPassword(existing, req.body?.password);
+  if (error) return sendPasswordError(res, error);
   globalChampionships = globalChampionships.filter((c) => c.id !== id);
   saveGlobalChampionships(globalChampionships);
   return res.json({ success: true });
@@ -1631,11 +1644,11 @@ app.delete('/api/championships/:id', (req, res) => {
 
 // Verify championship admin password
 app.post('/api/championships/:id/verify-password', (req, res) => {
-  const id = req.params.id;
-  const existing = globalChampionships.find((c) => c.id === id);
+  const existing = globalChampionships.find((c) => c.id === req.params.id);
   if (!existing) return res.json({ success: false, error: 'not_found' });
-  if (!existing.adminPassword) return res.json({ success: true });
-  return res.json({ success: req.body?.password === existing.adminPassword });
+  const error = checkChampionshipPassword(existing, req.body?.password);
+  if (error) return sendPasswordError(res, error);
+  return res.json({ success: true });
 });
 
 // GET upcoming championship rounds for a track (calendar view for track admins)

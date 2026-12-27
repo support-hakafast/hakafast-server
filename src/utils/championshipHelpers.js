@@ -287,6 +287,7 @@ export function normalizeChampionship(raw) {
     divisions: Array.isArray(raw.divisions) ? raw.divisions.map(normalizeDivision) : [],
     venues: Array.isArray(raw.venues) ? raw.venues.filter((v) => v && v.name) : [],
     adminPassword: raw.adminPassword || '',
+    hasPassword: Boolean(raw.hasPassword || raw.adminPassword),
     createdAt: raw.createdAt || Date.now(),
     updatedAt: raw.updatedAt || Date.now(),
   };
