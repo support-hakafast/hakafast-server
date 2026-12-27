@@ -22,6 +22,7 @@ import EmbedLivePage from './components/EmbedLivePage.jsx';
 import TrackEmbedGuide from './components/TrackEmbedGuide.jsx';
 import RelayLive from './components/RelayLive.jsx';
 import QuickTest from './components/QuickTest.jsx';
+import NamesEditor from './components/NamesEditor.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
 import { fetchInstallConfig } from './utils/installMode.js';
 
@@ -70,6 +71,7 @@ function App() {
               <Route path="/relay/live/:eventId" element={<RelayLive />} />
               <Route path="/live/:track/:eventId" element={<RelayLive />} />
               <Route path="/quick" element={<QuickTest />} />
+              <Route path="/names/:eventId" element={<NamesEditor />} />
               <Route path="/admin" element={<AdminPanel />} />
               <Route path="/admin/:trackName" element={<AdminPanel />} />
               <Route path="/admin.html" element={<AdminPanel />} />

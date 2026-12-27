@@ -78,6 +78,7 @@ export default function QuickTest() {
                 <button type="button" className="track-btn" onClick={() => (navigator.clipboard ? navigator.clipboard.writeText(link).then(() => setCopied(true)) : window.prompt('העתקה', link))}>{copied ? 'הועתק' : 'העתקה'}</button>
                 <a className="track-btn quiet" href={`https://wa.me/?text=${encodeURIComponent(link)}`} target="_blank" rel="noreferrer">שליחה בוואטסאפ</a>
                 <a className="track-btn quiet" href={link} target="_blank" rel="noreferrer">צפייה</a>
+                <a className="track-btn quiet" href={`/names/${current.eventId}`}>שמות נהגים</a>
               </div>
             </li>
           </ol>

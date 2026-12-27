@@ -124,6 +124,7 @@ export default function TrackConnect({ lang, eventId, liveName, lastDataAt, comm
 
         <li className={flowing ? 'current' : ''}>
           <h5>{x.s3}</h5>
+          <a className="track-btn quiet" href={`/names/${eventId}`}>{lang === 'en' ? 'Driver names' : lang === 'ar' ? 'أسماء السائقين' : 'שמות נהגים'}</a>
           {links.map(([label, url]) => (
             <div className="track-link" key={url}>
               <span><small>{label}</small><bdi dir="ltr">{url}</bdi></span>

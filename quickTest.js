@@ -29,8 +29,9 @@ function registerQuickTest(app, { accounts, relay, pool }) {
     try {
       await pool.query('SELECT 1');
       return res.json({ ok: true, storage: 'postgres' });
-    } catch {
-      return res.status(503).json({ ok: false, storage: 'postgres' });
+    } catch (err) {
+      // the code only (ENOTFOUND, 28P01...): never the connection string
+      return res.status(503).json({ ok: false, storage: 'postgres', error: String(err.code || 'unknown') });
     }
   });
 

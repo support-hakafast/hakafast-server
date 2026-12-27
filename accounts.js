@@ -10,6 +10,8 @@ function createAccounts(storage) {
   const ready = storage.load()
     .then((docs) => { doc = docs.find((d) => d.id === DOC_ID) || doc; })
     .catch((err) => console.error('[accounts] load failed:', err.message));
+  // A database outage must not take the server down: the account then lives until a restart.
+  const persist = () => storage.save(doc).catch((err) => console.error('[accounts] save failed:', err.message));
   const limit = security.createRateLimiter({ windowMs: 60_000, max: 10 });
   const expired = (u) => Boolean(u.expires) && u.expires < Date.now();
   const publicUser = (u) => ({ id: u.id, email: u.email, guest: Boolean(u.guest), ingestToken: u.ingestToken });
@@ -39,7 +41,7 @@ function createAccounts(storage) {
   async function createGuest(req) {
     const user = { id: crypto.randomUUID(), email: '', guest: true, expires: Date.now() + 24 * 60 * 60 * 1000, ingestToken: crypto.randomBytes(24).toString('hex') };
     doc.users = [...doc.users.filter((u) => !expired(u)), user];
-    await storage.save(doc);
+    await persist();
     await new Promise((resolve, reject) => req.session.regenerate((err) => (err ? reject(err) : resolve())));
     req.session.ownerId = user.id;
     return user;
@@ -62,7 +64,7 @@ function createAccounts(storage) {
       if (doc.users.some((u) => u.email === email)) return res.json({ success: false, error: 'email_taken' });
       const user = { id: crypto.randomUUID(), email, password: security.hashPassword(password), ingestToken: crypto.randomBytes(24).toString('hex') };
       doc.users.push(user);
-      await storage.save(doc);
+      await persist();
       return signIn(req, res, user);
     });
 

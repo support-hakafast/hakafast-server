@@ -129,11 +129,12 @@ function buildRows(event, session) {
     const comp = event.roster[reg] || { number: reg };
     const map = findMapping(event, comp);
     const orbitsName = [comp.firstName, comp.lastName].filter(Boolean).join(' ');
+    const typed = session.names?.[comp.number || reg] || ''; // typed during this session
     return {
       reg,
       kart: comp.number || reg,
-      name: map?.team || map?.driver || orbitsName || `קארט ${comp.number || reg}`,
-      driver: map?.team ? map.driver : '',
+      name: typed || map?.team || map?.driver || orbitsName || `קארט ${comp.number || reg}`,
+      driver: !typed && map?.team ? map.driver : '',
       className: map?.class || event.classes[comp.classId] || '',
       position: car.position,
       laps: car.laps || car.history.length,
@@ -356,6 +357,45 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
     send(res, found.championship, found.event);
     req.on('close', () => set.delete(res));
     return undefined;
+  });
+
+  // ── Names ── owner, or anyone holding the event's edit key
+  function namesAccess(req, res, key) {
+    const found = findEvent(req.params.eventId);
+    const owner = found && accounts.userOf(req)?.id === found.championship.ownerId;
+    if (found && (owner || (found.event.editKey && security.timingSafeEqualStr(String(key || ''), found.event.editKey)))) return { ...found, owner };
+    res.status(403).json({ success: false, error: 'forbidden' });
+    return null;
+  }
+
+  app.get('/api/names/:eventId', async (req, res) => {
+    await Promise.all([loaded, accounts.ready]);
+    const found = namesAccess(req, res, req.query.key);
+    if (!found) return undefined;
+    const { championship, event } = found;
+    if (!event.editKey) { event.editKey = crypto.randomBytes(12).toString('hex'); touch(championship); }
+    const session = event.sessions.find((s) => s.id === (req.query.session || event.liveSessionId)) || event.sessions.at(-1);
+    const rows = session ? buildRows(event, session).map((r) => ({ kart: r.kart, typed: session.names?.[r.kart] || '', auto: r.name })) : [];
+    // karts named before they crossed the line
+    Object.entries(session?.names || {}).forEach(([kart, name]) => { if (!rows.some((r) => r.kart === kart)) rows.push({ kart, typed: name, auto: '' }); });
+    rows.sort((a, b) => a.kart.localeCompare(b.kart, undefined, { numeric: true }));
+    return res.json({ success: true, key: found.owner ? event.editKey : '', sessionId: session?.id || '', sessions: event.sessions.map((s) => ({ id: s.id, name: s.name })), rows });
+  });
+
+  app.put('/api/names/:eventId', async (req, res) => {
+    await Promise.all([loaded, accounts.ready]);
+    const found = namesAccess(req, res, req.body?.key);
+    if (!found) return undefined;
+    const session = found.event.sessions.find((s) => s.id === req.body.sessionId);
+    const kart = text(req.body.kart).slice(0, 12);
+    if (!session || !/^[\w-]+$/.test(kart) || kart === '__proto__') return res.status(400).json({ success: false, error: 'invalid' });
+    const names = { ...session.names };
+    const name = text(req.body.name).slice(0, 80);
+    if (name) names[kart] = name; else delete names[kart];
+    if (Object.keys(names).length > 300) return res.status(400).json({ success: false, error: 'too_many' });
+    session.names = names;
+    touch(found.championship, found.event);
+    return res.json({ success: true });
   });
 
   // ── Organizer ─────────────────────────────────────────────────────────────
