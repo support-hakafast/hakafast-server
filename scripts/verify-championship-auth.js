@@ -57,6 +57,52 @@ async function main() {
   assert.strictEqual((await send('DELETE', '/new', { password: 'first-pw' })).success, false);
   assert.strictEqual((await send('DELETE', '/new', { password: 'second-pw' })).success, true);
 
+  // UI flow: event plans are never sent by GET, so a reloaded page posts them back as null.
+  const plan = (n) => ({ title: n });
+  const rnd = (id, extra) => ({ id, label: id, ...extra });
+  await save({
+    id: 'plans', name: 'Plans',
+    rounds: [rnd('r1', { eventPlan: plan('one') }), rnd('r2', { eventPlan: plan('two') })],
+    divisions: [{ id: 'd1', name: 'D1', rounds: [rnd('r3', { eventPlan: plan('three') })] }],
+  });
+  const reload = async () => {
+    const c = (await (await fetch(BASE)).json()).championships.find((x) => x.id === 'plans');
+    const all = [...c.rounds, ...c.divisions.flatMap((d) => d.rounds)];
+    assert.ok(all.every((x) => !('eventPlan' in x)), 'GET must not expose event plans');
+    all.forEach((x) => { x.eventPlan = null; }); // what normalizeRound() does in the browser
+    return c;
+  };
+  const planOf = (id) => {
+    const c = stored('plans');
+    return [...c.rounds, ...c.divisions.flatMap((d) => d.rounds)].find((x) => x.id === id)?.eventPlan;
+  };
+
+  let champ = await reload();
+  champ.name = 'Plans renamed';
+  await save(champ);
+  for (const [id, n] of [['r1', 'one'], ['r2', 'two'], ['r3', 'three']]) {
+    assert.deepStrictEqual(planOf(id), plan(n), `${id} plan must survive an unrelated edit`);
+  }
+
+  champ = await reload();
+  champ.rounds[0].label = 'Changed';
+  champ.rounds[1].eventPlan = plan('replaced');
+  champ.divisions[0].rounds[0].label = 'Changed too';
+  await save(champ);
+  assert.strictEqual(stored('plans').rounds[0].label, 'Changed');
+  assert.deepStrictEqual(planOf('r1'), plan('one'));
+  assert.deepStrictEqual(planOf('r2'), plan('replaced'), 'a new plan replaces the old one');
+  assert.strictEqual(stored('plans').divisions[0].rounds[0].label, 'Changed too');
+  assert.deepStrictEqual(planOf('r3'), plan('three'));
+
+  champ = await reload();
+  champ.rounds.shift();
+  champ.divisions[0].rounds = [];
+  await save(champ);
+  assert.deepStrictEqual(stored('plans').rounds.map((x) => x.id), ['r2'], 'deleted round stays deleted');
+  assert.deepStrictEqual(stored('plans').divisions[0].rounds, []);
+  assert.deepStrictEqual(planOf('r2'), plan('replaced'));
+
   // Guessing is cut off.
   for (let i = 0; i < 12; i++) r = await send('POST', '/legacy/verify-password', { password: `guess${i}` });
   assert.strictEqual(r.status, 429, 'repeated failures must be rate limited');

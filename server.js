@@ -1559,6 +1559,18 @@ app.post('/api/display-results', (req, res) => {
 
 // ── Championship API (global store) ─────────────────────────────────────────
 
+const allRounds = (c) => [...(c?.rounds || []), ...(c?.divisions || []).flatMap((d) => d.rounds || [])];
+const stripEventPlans = (rounds) => (rounds || []).map(({ eventPlan: _ep, ...r }) => r);
+
+// GET never sends event plans, so clients post rounds back without them (or with null).
+// Restore each stored plan by round id; a new plan replaces it, deleting the round drops it.
+function keepEventPlans(next, existing) {
+  const plans = new Map(allRounds(existing).map((r) => [r.id, r.eventPlan]));
+  for (const r of allRounds(next)) {
+    if (!r.eventPlan && plans.get(r.id)) r.eventPlan = plans.get(r.id);
+  }
+}
+
 // GET all championships — strips passwords, returns public view
 // Query: ?trackSlug=xxx  → also returns today's rounds for that track
 app.get('/api/championships', (req, res) => {
@@ -1568,7 +1580,8 @@ app.get('/api/championships', (req, res) => {
     const { adminPassword: _pw, ...pub } = c;
     return {
       ...pub,
-      rounds: (pub.rounds || []).map(({ eventPlan: _ep, ...r }) => r),
+      rounds: stripEventPlans(pub.rounds),
+      ...(pub.divisions && { divisions: pub.divisions.map((d) => ({ ...d, rounds: stripEventPlans(d.rounds) })) }),
       hasPassword: Boolean(_pw),
     };
   });
@@ -1617,6 +1630,7 @@ app.post('/api/championships', (req, res) => {
   const { adminPassword: newPassword, hasPassword: _hp, ...fields } = championship;
   const next = { ...existing, ...fields, updatedAt: Date.now() };
   if (!existing) next.createdAt = Date.now();
+  keepEventPlans(next, existing);
   // Upgrade a legacy plain-text password once its owner has proved they know it.
   if (existing?.adminPassword && !existing.adminPassword.startsWith('scrypt$')) {
     next.adminPassword = security.hashPassword(existing.adminPassword);
