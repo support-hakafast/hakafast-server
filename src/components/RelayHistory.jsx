@@ -46,6 +46,7 @@ export default function RelayHistory({ eventId }) {
         <button type="button" disabled={!sessions?.length} onClick={() => download(date, sessions)}>הורדה ל-Excel</button>
       </div>
       {!sessions && <p className="relay-empty">טוען…</p>}
+      <p className="relay-note">דחיפה: הקפה עד 1% מהזמן הטוב של הנהג. במרוץ: שינויי מקום בין מעברים בקו הסיום, וטווח תקיפה הוא עד חצי שנייה מהקארט שלפניו בקו.</p>
       {sessions?.map((s) => (
         <React.Fragment key={s.id}>
           <h2 className="relay-heat"><bdi>{s.name.replace(/ · \d{1,2}:\d{2}$/, '')}</bdi> <small>{timeLabel(s.startedAt)}</small></h2>
@@ -67,7 +68,10 @@ export default function RelayHistory({ eventId }) {
                       <td dir="ltr">{fmt(r.avgMs)}</td>
                     </tr>
                     {open === key && (
-                      <tr className="relay-detail"><td colSpan={7}>כל ההקפות
+                      <tr className="relay-detail"><td colSpan={7}>
+                        <p>הקפות דחיפה <b>{r.pushLaps}</b>{r.spreadMs != null && <> · פיזור זמנים <b dir="ltr">±{(r.spreadMs / 1000).toFixed(3)}</b></>}
+                          {r.gained != null && <> · עלה <b>{r.gained}</b> מקומות, ירד <b>{r.lost}</b> · בטווח תקיפה <b>{r.inRange}</b> הקפות</>}</p>
+                        כל ההקפות
                         <ol dir="ltr">{r.allLaps.map((l, i) => <li key={i} className={l.ms === r.bestMs ? 'relay-fastest' : ''}>{fmt(l.ms)}{l.pit ? ' PIT' : ''}</li>)}</ol>
                       </td></tr>
                     )}

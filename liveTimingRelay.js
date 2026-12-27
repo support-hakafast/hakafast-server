@@ -79,7 +79,10 @@ function applyRecord(event, session, rec, at) {
       session.roster ||= snapshot(event, session);
     } else {
       delete session.roster; // same run after all
-      if (session.autoName && !hasData && rec.name) session.name = rec.name;
+      if (session.autoName && !hasData && rec.name) {
+        session.name = rec.name;
+        session.type = RACE_NAME.test(rec.name) ? 'sprint' : 'practice';
+      }
       delete timing.nextRun;
       Object.assign(timing, { runId: rec.runId, runName: rec.name });
     }
@@ -163,6 +166,7 @@ function ingestRecord(event, session, rec, at) {
   const time = new Date(at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' });
   const base = run.name || session.name.replace(/ · \d{1,2}:\d{2}$/, '');
   const next = { id: newId(), name: `${base} · ${time}`, type: session.type, status: 'live', pitLapSec: session.pitLapSec, timing: { ...emptyTiming(), runId: run.id, runName: run.name } };
+  if (event.track) next.type = RACE_NAME.test(run.name) ? 'sprint' : 'practice';
   takeNextNames(event, next);
   closeSession(event, session);
   delete session.timing.nextRun;
@@ -182,8 +186,48 @@ function findMapping(event, competitor) {
     || null;
 }
 
+const RACE_NAME = /race|final|sprint|מרוץ|גמר|ספרינט/i; // Orbits does not say what kind of run it is
+const PUSH_MARGIN = 1.01; // within 1% of the driver's own best
+const RANGE_MS = 500;
+
+/** How hard the laps were: push laps and consistency, without pits and very slow laps. */
+function paceStats(car) {
+  const clean = car.history.filter((l) => !l.pit).map((l) => l.ms);
+  const best = Math.min(...clean);
+  const normal = clean.filter((ms) => ms <= best * 1.1);
+  const mean = normal.reduce((a, b) => a + b, 0) / normal.length;
+  return {
+    pushLaps: clean.filter((ms) => ms <= best * PUSH_MARGIN).length,
+    spreadMs: normal.length > 2 ? Math.round(Math.sqrt(normal.reduce((a, ms) => a + (ms - mean) ** 2, 0) / normal.length)) : null,
+  };
+}
+
+/** Race only, from finish-line crossings: places won and lost, and laps spent close behind another kart. */
+function raceStats(cars) {
+  const entries = Object.entries(cars);
+  const stats = Object.fromEntries(entries.map(([reg]) => [reg, { gained: 0, lost: 0, inRange: 0 }]));
+  const laps = Math.max(0, ...entries.map(([, c]) => c.history.length));
+  const order = (list, i) => [...list].sort((a, b) => a[1].history[i].totalMs - b[1].history[i].totalMs).map(([reg]) => reg);
+  for (let i = 0; i < laps; i += 1) {
+    const done = entries.filter(([, c]) => c.history[i]?.totalMs != null);
+    order(done, i).forEach((reg, place, all) => {
+      if (place && cars[reg].history[i].totalMs - cars[all[place - 1]].history[i].totalMs <= RANGE_MS) stats[reg].inRange += 1;
+    });
+    if (!i) continue;
+    // a pit stop moves places without anyone overtaking
+    const racing = done.filter(([, c]) => c.history[i - 1].totalMs != null && !c.history[i].pit && !c.history[i - 1].pit);
+    const before = order(racing, i - 1);
+    order(racing, i).forEach((reg, place) => {
+      const moved = before.indexOf(reg) - place;
+      if (moved > 0) stats[reg].gained += moved; else stats[reg].lost -= moved;
+    });
+  }
+  return stats;
+}
+
 function buildRows(event, session, full = false) {
   const byBest = session.type === 'practice' || session.type === 'qualifying';
+  const race = full && !byBest ? raceStats(session.timing.cars) : null;
   const rows = Object.entries(session.timing.cars).map(([reg, car]) => {
     const comp = session.roster?.[reg] || event.roster[reg] || { number: reg };
     const map = findMapping(event, comp);
@@ -208,7 +252,7 @@ function buildRows(event, session, full = false) {
       pitLostMs: car.pits.reduce((sum, p) => sum + (p.lostMs || 0), 0),
       inPitLap: Boolean(car.history.at(-1)?.pit),
       swaps: car.swaps.length,
-      ...(full ? { allLaps: car.history.map((l) => ({ ms: l.ms, pit: l.pit })) } : {}),
+      ...(full ? { allLaps: car.history.map((l) => ({ ms: l.ms, pit: l.pit })), ...paceStats(car), ...race?.[reg] } : {}),
     };
   });
   const last = Number.MAX_SAFE_INTEGER;

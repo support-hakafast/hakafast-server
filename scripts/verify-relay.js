@@ -73,4 +73,12 @@ let cur = h1;
 ['$B,1,"Heat 1"', '$A,"7","7",1,"Dana","","ISR",1', '$G,1,"7",3,"00:03:00.000"', '$I,"1","x"', '$B,2,"Heat 2"', '$A,"7","7",1,"Ron","","ISR",1', '$G,1,"7",1,"00:01:00.000"']
   .forEach((l) => { cur = ingestRecord(two, cur, parseLine(l), '2026-01-01T10:00:00Z'); });
 assert.deepStrictEqual(two.sessions.map((x) => buildRows(two, x)[0].name), ['Dana', 'Ron']);
+// finish-line stats: kart 2 starts behind, passes kart 1 on lap 2 and stays close
+const duel = { type: 'sprint', timing: emptyTiming() };
+const grid = { roster: {}, classes: {}, teams: [] };
+['$J,"1","00:00:50.000","00:00:50.000"', '$J,"2","00:00:50.300","00:00:50.300"',
+  '$J,"2","00:00:49.000","00:01:39.300"', '$J,"1","00:00:49.500","00:01:39.500"']
+  .forEach((l) => applyRecord(grid, duel, parseLine(l), '2026-01-01T10:00:00Z'));
+assert.deepStrictEqual(buildRows(grid, duel, true).map((r) => [r.kart, r.gained, r.lost, r.inRange]).sort(), [['1', 0, 1, 1], ['2', 1, 0, 1]]);
+assert.strictEqual(buildRows(grid, { ...duel, type: 'practice' }, true)[0].gained, undefined, 'no places in practice');
 console.log('relay: all checks passed');
