@@ -69,6 +69,7 @@ function App() {
               <Route path="/setup" element={<SetupWizard />} />
               <Route path="/relay" element={<Navigate to="/championship" replace />} />
               <Route path="/relay/live/:eventId" element={<RelayLive />} />
+              <Route path="/live/:eventId" element={<RelayLive />} />
               <Route path="/live/:track/:eventId" element={<RelayLive />} />
               <Route path="/quick" element={<QuickTest />} />
               <Route path="/names/:eventId" element={<NamesEditor />} />

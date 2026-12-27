@@ -98,6 +98,22 @@ function applyRecord(event, session, rec, at) {
   }
 }
 
+/** Names prepared ahead go to the heat that starts. */
+function takeNextNames(event, session) {
+  if (!event.nextNames) return;
+  session.names = { ...session.names, ...event.nextNames };
+  delete event.nextNames;
+}
+
+function cleanNames(input) {
+  const names = {};
+  Object.entries(input || {}).slice(0, 300).forEach(([kart, name]) => {
+    const value = String(name || '').trim().slice(0, 80);
+    if (/^[\w-]{1,12}$/.test(kart) && kart !== '__proto__' && value) names[kart] = value;
+  });
+  return names;
+}
+
 /** Store a record, closing the session and opening the next one when Orbits starts a new run. */
 function ingestRecord(event, session, rec, at) {
   if (applyRecord(event, session, rec, at) !== 'new-run') return session;
@@ -105,6 +121,7 @@ function ingestRecord(event, session, rec, at) {
   const time = new Date(at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' });
   const base = run.name || session.name.replace(/ · \d{1,2}:\d{2}$/, '');
   const next = { id: newId(), name: `${base} · ${time}`, type: session.type, status: 'live', pitLapSec: session.pitLapSec, timing: { ...emptyTiming(), runId: run.id, runName: run.name } };
+  takeNextNames(event, next);
   session.status = 'finished';
   delete session.timing.nextRun;
   session.timing.afterInit = false;
@@ -379,7 +396,24 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
     // karts named before they crossed the line
     Object.entries(session?.names || {}).forEach(([kart, name]) => { if (!rows.some((r) => r.kart === kart)) rows.push({ kart, typed: name, auto: '' }); });
     rows.sort((a, b) => a.kart.localeCompare(b.kart, undefined, { numeric: true }));
-    return res.json({ success: true, key: found.owner ? event.editKey : '', sessionId: session?.id || '', sessions: event.sessions.map((s) => ({ id: s.id, name: s.name })), rows });
+    return res.json({ success: true, key: found.owner ? event.editKey : '', sessionId: session?.id || '', sessions: event.sessions.map((s) => ({ id: s.id, name: s.name })), rows, next: event.nextNames || {} });
+  });
+
+  // a whole list at once: for the heat that is running, or waiting for the next one
+  app.put('/api/names/:eventId/list', async (req, res) => {
+    await Promise.all([loaded, accounts.ready]);
+    const found = namesAccess(req, res, req.body?.key);
+    if (!found) return undefined;
+    const names = cleanNames(req.body.names);
+    if (req.body.next) {
+      if (Object.keys(names).length) found.event.nextNames = names; else delete found.event.nextNames;
+    } else {
+      const session = found.event.sessions.find((s) => s.id === req.body.sessionId);
+      if (!session) return res.status(400).json({ success: false, error: 'invalid' });
+      session.names = { ...session.names, ...names };
+    }
+    touch(found.championship, found.event);
+    return res.json({ success: true, count: Object.keys(names).length });
   });
 
   app.put('/api/names/:eventId', async (req, res) => {
@@ -492,6 +526,7 @@ function registerLiveTimingRelay(app, { pool, accounts, ownsChampionship }) {
     if (action === 'live') {
       event.sessions.forEach((s) => { if (s.status === 'live') s.status = 'ready'; });
       session.status = 'live';
+      if (!Object.keys(session.timing.cars).length) takeNextNames(event, session);
       event.liveSessionId = session.id;
       event.lastSessionId = session.id;
     } else if (action === 'finish') {

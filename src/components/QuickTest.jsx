@@ -12,8 +12,9 @@ async function call(url, body) {
   }
 }
 
-const slug = (track) => encodeURIComponent((track || 'live').trim().toLowerCase().replace(/\s+/g, '-'));
-const audienceLink = (e) => `${window.location.origin}/live/${slug(e.track)}/${e.eventId}`;
+// Hebrew in a URL turns into %D7… when shared, so only a Latin track name goes into the link
+const slug = (track) => (track || '').trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '');
+const audienceLink = (e) => [window.location.origin, 'live', slug(e.track), e.eventId].filter(Boolean).join('/');
 
 /** A race for today with no sign-up: open, double-click a file at the track, share the link. */
 export default function QuickTest() {

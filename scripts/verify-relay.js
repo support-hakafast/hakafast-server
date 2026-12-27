@@ -41,6 +41,7 @@ const run = (line) => { current = ingestRecord(night, current, parseLine(line), 
 ['$B,1,"Heat 1"', '$G,1,"7",4,"00:04:00.000"', '$J,"7","00:00:50.000","00:04:00.000"'].forEach(run);
 ['$I,"1","x"', '$B,1,"Heat 1"', '$G,1,"7",4,"00:04:00.000"'].forEach(run);
 assert.strictEqual(night.sessions.length, 1, 'a reconnect is not a new session');
+night.nextNames = { 9: 'Dana' };
 ['$I,"2","x"', '$B,2,"Heat 2"', '$G,1,"9",0,"00:00:00.000"', '$J,"9","00:00:49.000","00:00:49.000"'].forEach(run);
 assert.strictEqual(night.sessions.length, 2);
 assert.strictEqual(night.sessions[0].status, 'finished');
@@ -49,4 +50,6 @@ assert.strictEqual(night.liveSessionId, current.id);
 assert(current.name.startsWith('Heat 2'));
 assert.deepStrictEqual(Object.keys(current.timing.cars), ['9']);
 assert.strictEqual(buildRows(night, current)[0].avgMs, 49000);
+assert.strictEqual(buildRows(night, current)[0].name, 'Dana', 'prepared names reach the new heat');
+assert.strictEqual(night.nextNames, undefined);
 console.log('relay: all checks passed');

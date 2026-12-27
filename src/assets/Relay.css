@@ -111,3 +111,5 @@
 .names-row b { text-align: center; background: var(--navy, #000080); color: #fff; border-radius: 6px; padding: 8px 0; font-variant-numeric: tabular-nums; }
 .names-note { margin: 0; min-height: 20px; text-align: center; font-size: 14px; color: #000080; }
 .track-btn.names-rec { background: #b3151a; border-color: #b3151a; }
+
+.names-quick textarea { font: inherit; font-size: 16px; font-weight: 400; width: 100%; box-sizing: border-box; }

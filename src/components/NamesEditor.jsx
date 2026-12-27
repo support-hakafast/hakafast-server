@@ -14,6 +14,17 @@ export function parseSpoken(text) {
   return kart && parts.length ? { kart, name: parts.join(' ') } : null;
 }
 
+/** A pasted list: "7 יוסי", "7, יוסי", "7 - יוסי", two Excel columns, or name first. */
+export function parseList(text) {
+  const names = {};
+  String(text).split(/\r?\n/).forEach((line) => {
+    const clean = line.replace(/[\t,;:–]+|\s-\s|^\s*-|(\d)[.)-]/g, '$1 ').trim();
+    const parsed = parseSpoken(clean) || parseSpoken(clean.replace(/^(.*\S)\s+(\d{1,3})$/, '$2 $1'));
+    if (parsed) names[parsed.kart] = parsed.name;
+  });
+  return names;
+}
+
 /** A phone screen for putting real names on kart numbers while the heat runs. */
 export default function NamesEditor() {
   const { eventId } = useParams();
@@ -23,6 +34,7 @@ export default function NamesEditor() {
   const [drafts, setDrafts] = useState({});
   const [quick, setQuick] = useState('');
   const [note, setNote] = useState('');
+  const [list, setList] = useState('');
   const [listening, setListening] = useState(false);
   const recognition = useRef(null);
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -76,6 +88,16 @@ export default function NamesEditor() {
     setQuick('');
   };
 
+  const saveList = async (next) => {
+    const names = parseList(list);
+    if (!Object.keys(names).length) { setNote('לא זוהו שמות. כתבו בכל שורה מספר קארט ושם'); return; }
+    const res = await fetch(`/api/names/${eventId}/list`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, sessionId, next, names }) }).catch(() => null);
+    if (!res?.ok) { setNote('הרשימה לא נשמרה. בדקו חיבור'); return; }
+    setNote(`${Object.keys(names).length} שמות ${next ? 'ממתינים למקצה הבא' : 'עודכנו במקצה הזה'}`);
+    setList('');
+    load();
+  };
+
   const editLink = data?.key ? `${window.location.origin}/names/${eventId}#${data.key}` : '';
 
   return (
@@ -99,6 +121,22 @@ export default function NamesEditor() {
         </>
       )}
       <p className="names-note" role="status">{note}</p>
+
+      {data && (
+        <section className="live-card">
+          <h4>רשימה שלמה</h4>
+          <label className="names-quick">שורה לכל נהג, אפשר להדביק מוואטסאפ או מאקסל
+            <textarea rows={5} dir="auto" value={list} onChange={(e) => setList(e.target.value)} placeholder={'7 יוסי כהן\n12 דנה לוי'} />
+          </label>
+          <div className="live-row">
+            <button type="button" className="track-btn" disabled={!list.trim()} onClick={() => saveList(true)}>למקצה הבא</button>
+            <button type="button" className="track-btn quiet" disabled={!list.trim()} onClick={() => saveList(false)}>למקצה הזה</button>
+          </div>
+          {Object.keys(data.next || {}).length > 0 && (
+            <p>ממתינים למקצה הבא: <bdi>{Object.entries(data.next).map(([k, n]) => `${k} ${n}`).join(', ')}</bdi></p>
+          )}
+        </section>
+      )}
 
       {data && (
         <section className="live-card">
