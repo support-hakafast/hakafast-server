@@ -1,0 +1,480 @@
+'use strict';
+// Live timing relay: Championship -> Event -> Session, fed by the track's RMonitor stream.
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const installConfig = require('./installConfig');
+const security = require('./security');
+const { parseLine } = require('./relay-agent/rmonitor');
+
+const SESSION_TYPES = ['practice', 'qualifying', 'sprint', 'endurance'];
+const newId = () => crypto.randomBytes(5).toString('hex');
+const emptyTiming = () => ({ cars: {}, flag: '', timeToGo: '', raceTime: '', lapsToGo: null, runName: '', afterInit: false, lastDataAt: null });
+
+function newCar() {
+  return { position: null, laps: 0, totalMs: null, lastMs: null, bestMs: null, history: [], pits: [], swaps: [], inferredTransponder: '' };
+}
+
+function median(values) {
+  const s = [...values].sort((a, b) => a - b);
+  return s.length ? s[Math.floor(s.length / 2)] : null;
+}
+
+/** A lap far above the car's usual pace is a pit stop. Slow laps under yellow/red are ignored. */
+function detectPit(session, car, lapMs) {
+  if (session.type !== 'endurance' || /yellow|red/i.test(session.timing.flag)) return null;
+  const clean = car.history.filter((l) => !l.pit).map((l) => l.ms);
+  const usual = median(clean.slice(-10));
+  if (session.pitLapSec) {
+    if (lapMs < session.pitLapSec * 1000) return null;
+  } else if (clean.length < 3 || lapMs < Math.max(usual * 1.35, usual + 10000)) return null;
+  return { lapMs, lostMs: usual ? Math.max(0, lapMs - usual) : null };
+}
+
+/** Apply one parsed record to the event roster and (when there is one) the target session. */
+function applyRecord(event, session, rec, at) {
+  if (!rec || typeof rec.type !== 'string') return;
+  const roster = event.roster;
+
+  if (rec.type === 'competitor') {
+    if (!rec.reg) return;
+    const prev = roster[rec.reg] || {};
+    const next = { ...prev };
+    for (const key of ['number', 'transponder', 'firstName', 'lastName', 'classId', 'extra']) {
+      if (rec[key]) next[key] = String(rec[key]).slice(0, 80);
+    }
+    if (session && prev.transponder && next.transponder !== prev.transponder) {
+      const car = (session.timing.cars[rec.reg] ||= newCar());
+      car.swaps.push({ at, lap: car.laps, from: prev.transponder, to: next.transponder });
+    }
+    roster[rec.reg] = next;
+    return;
+  }
+  if (rec.type === 'class') { event.classes[rec.classId] = rec.name; return; }
+  if (!session) return;
+
+  const timing = session.timing;
+  timing.lastDataAt = at;
+  if (rec.type === 'init') { timing.afterInit = true; return; }
+  if (rec.type === 'run') { timing.runName = rec.name; return; }
+  if (rec.type === 'heartbeat') {
+    Object.assign(timing, { flag: rec.flag, timeToGo: rec.timeToGo, raceTime: rec.raceTime, lapsToGo: rec.lapsToGo });
+    return;
+  }
+  if (!rec.reg || !['race', 'best', 'passing'].includes(rec.type)) return;
+
+  // After $I, Orbits either re-sends the same run (reconnect) or starts a new one (lap counts drop).
+  const known = timing.cars[rec.reg];
+  if (timing.afterInit && rec.type === 'race' && known && known.laps > 0 && (rec.laps || 0) < known.laps) {
+    session.previousRun = { at, cars: timing.cars };
+    timing.cars = {};
+    timing.afterInit = false;
+  }
+
+  const car = (timing.cars[rec.reg] ||= newCar());
+  if (rec.type === 'race') {
+    car.position = rec.position;
+    if (rec.laps != null) car.laps = rec.laps;
+    if (rec.totalMs != null) car.totalMs = rec.totalMs;
+  } else if (rec.type === 'best') {
+    if (rec.bestMs != null) car.bestMs = rec.bestMs;
+  } else if (rec.lapMs != null) {
+    // totalMs identifies the passing, so re-sent batches and reconnect dumps are not counted twice
+    if (rec.totalMs != null && car.history.some((l) => l.totalMs === rec.totalMs)) return;
+    const pit = detectPit(session, car, rec.lapMs);
+    if (pit) car.pits.push({ at, lap: car.history.length + 1, ...pit });
+    car.history.push({ ms: rec.lapMs, totalMs: rec.totalMs, pit: Boolean(pit) });
+    if (car.history.length > 3000) car.history.shift();
+    car.lastMs = rec.lapMs;
+    if (!car.bestMs || rec.lapMs < car.bestMs) car.bestMs = rec.lapMs;
+  }
+}
+
+function findMapping(event, competitor) {
+  const tx = String(competitor.transponder || '');
+  const num = String(competitor.number || '');
+  return (tx && event.teams.find((t) => t.transponder === tx))
+    || (num && event.teams.find((t) => t.kart === num))
+    || null;
+}
+
+function buildRows(event, session) {
+  const byBest = session.type === 'practice' || session.type === 'qualifying';
+  const rows = Object.entries(session.timing.cars).map(([reg, car]) => {
+    const comp = event.roster[reg] || { number: reg };
+    const map = findMapping(event, comp);
+    const orbitsName = [comp.firstName, comp.lastName].filter(Boolean).join(' ');
+    return {
+      reg,
+      kart: comp.number || reg,
+      name: map?.team || map?.driver || orbitsName || `קארט ${comp.number || reg}`,
+      driver: map?.team ? map.driver : '',
+      className: map?.class || event.classes[comp.classId] || '',
+      position: car.position,
+      laps: car.laps || car.history.length,
+      totalMs: car.totalMs,
+      lastMs: car.lastMs,
+      bestMs: car.bestMs,
+      pitCount: car.pits.length,
+      pitLapTotalMs: car.pits.reduce((sum, p) => sum + p.lapMs, 0),
+      pitLostMs: car.pits.reduce((sum, p) => sum + (p.lostMs || 0), 0),
+      inPitLap: Boolean(car.history.at(-1)?.pit),
+      swaps: car.swaps.length,
+    };
+  });
+  const last = Number.MAX_SAFE_INTEGER;
+  rows.sort(byBest
+    ? (a, b) => (a.bestMs || last) - (b.bestMs || last)
+    : (a, b) => (a.position || last) - (b.position || last) || b.laps - a.laps);
+  const leader = rows[0];
+  rows.forEach((row, i) => {
+    row.position = i + 1;
+    row.gap = '';
+    if (!i || !leader) return;
+    if (byBest) {
+      if (row.bestMs && leader.bestMs) row.gap = `+${((row.bestMs - leader.bestMs) / 1000).toFixed(3)}`;
+    } else if (leader.laps > row.laps) row.gap = `+${leader.laps - row.laps} הק׳`;
+    else if (row.totalMs && leader.totalMs) row.gap = `+${((row.totalMs - leader.totalMs) / 1000).toFixed(3)}`;
+  });
+  return rows;
+}
+
+/** CSV / TSV (pasted from Excel) with a Hebrew or English header row. */
+function parseTeamsCsv(text) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return [];
+  const delim = ['\t', ';', ','].find((d) => lines[0].includes(d)) || ',';
+  const cells = (line) => {
+    const out = [];
+    let cur = '';
+    let quoted = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (quoted && line[i + 1] === '"') { cur += '"'; i += 1; } else if (quoted || !cur) quoted = !quoted; else cur += ch;
+      } else if (ch === delim && !quoted) { out.push(cur.trim()); cur = ''; } else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  };
+  const aliases = {
+    kart: /^(kart|number|no\.?|#|קארט|מספר|מס['׳]? ?קארט|מספר קארט)$/i,
+    transponder: /^(transponder|tx|טרנספונדר|משדר)$/i,
+    team: /^(team|קבוצה|שם קבוצה)$/i,
+    driver: /^(driver|name|נהג|נהגים|שם|שם נהג)$/i,
+    class: /^(class|category|קטגוריה|מקצה)$/i,
+  };
+  const header = cells(lines[0]);
+  const columns = Object.fromEntries(Object.entries(aliases).map(([key, re]) => [key, header.findIndex((h) => re.test(h))]));
+  if (columns.kart < 0 && columns.transponder < 0) return [];
+  return cleanTeams(lines.slice(1).map((line) => {
+    const c = cells(line);
+    return Object.fromEntries(Object.entries(columns).map(([key, i]) => [key, i >= 0 ? c[i] : '']));
+  }));
+}
+
+function cleanTeams(teams) {
+  return (Array.isArray(teams) ? teams : []).slice(0, 1000).map((t) => ({
+    kart: String(t?.kart || '').trim().slice(0, 12),
+    transponder: String(t?.transponder || '').trim().slice(0, 24),
+    team: String(t?.team || '').trim().slice(0, 80),
+    driver: String(t?.driver || '').trim().slice(0, 160),
+    class: String(t?.class || '').trim().slice(0, 40),
+  })).filter((t) => t.kart || t.transponder);
+}
+
+/** One JSON document per championship: Postgres when DATABASE_URL is set, otherwise a file. */
+function createStorage(pool) {
+  if (process.env.DATABASE_URL && pool) {
+    const ready = pool.query('CREATE TABLE IF NOT EXISTS live_relay (id VARCHAR(32) PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)');
+    ready.catch((err) => console.error('[relay] table error:', err.message));
+    return {
+      async load() { await ready; return (await pool.query('SELECT data FROM live_relay')).rows.map((r) => r.data); },
+      async save(doc) {
+        await ready;
+        await pool.query('INSERT INTO live_relay (id, data) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP', [doc.id, JSON.stringify(doc)]);
+      },
+      async remove(id) { await ready; await pool.query('DELETE FROM live_relay WHERE id = $1', [id]); },
+    };
+  }
+  const dir = path.join(installConfig.getDataDir(), 'live-relay');
+  fs.mkdirSync(dir, { recursive: true });
+  return {
+    async load() {
+      return fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
+    },
+    async save(doc) {
+      const file = path.join(dir, `${doc.id}.json`);
+      fs.writeFileSync(`${file}.tmp`, JSON.stringify(doc));
+      fs.renameSync(`${file}.tmp`, file);
+    },
+    async remove(id) { fs.rmSync(path.join(dir, `${id}.json`), { force: true }); },
+  };
+}
+
+function registerLiveTimingRelay(app, { pool } = {}) {
+  const storage = createStorage(pool);
+  const championships = new Map();
+  const dirty = new Set();
+  const viewers = new Map(); // eventId -> Set<res>
+  const pending = new Set(); // eventIds waiting to be pushed
+  const replays = new Map(); // eventId -> timer
+  const authLimit = security.createRateLimiter({ windowMs: 60_000, max: 30 });
+  const loaded = storage.load()
+    .then((docs) => docs.forEach((d) => championships.set(d.id, d)))
+    .catch((err) => console.error('[relay] load failed:', err.message));
+
+  setInterval(() => {
+    for (const id of dirty) {
+      dirty.delete(id);
+      const doc = championships.get(id);
+      if (doc) storage.save(doc).catch((err) => { dirty.add(id); console.error('[relay] save failed:', err.message); });
+    }
+  }, 3000).unref();
+
+  function findEvent(eventId) {
+    for (const championship of championships.values()) {
+      const event = championship.events.find((e) => e.id === eventId);
+      if (event) return { championship, event };
+    }
+    return null;
+  }
+
+  function publicView(championship, event, sessionId) {
+    const session = event.sessions.find((s) => s.id === (sessionId || event.liveSessionId))
+      || (sessionId ? null : event.sessions.find((s) => s.id === event.lastSessionId));
+    return {
+      championship: { id: championship.id, name: championship.name, logo: championship.logo, color: championship.color },
+      event: { id: event.id, name: event.name },
+      sessions: event.sessions.map((s) => ({ id: s.id, name: s.name, type: s.type, status: s.status })),
+      liveSessionId: event.liveSessionId,
+      session: session && {
+        id: session.id, name: session.name, type: session.type, status: session.status,
+        flag: session.timing.flag, timeToGo: session.timing.timeToGo, raceTime: session.timing.raceTime,
+        lastDataAt: session.timing.lastDataAt, rows: buildRows(event, session),
+      },
+    };
+  }
+
+  function touch(championship, event) {
+    dirty.add(championship.id);
+    if (event) pending.add(event.id);
+  }
+
+  function send(res, championship, event) {
+    res.write(`data: ${JSON.stringify(publicView(championship, event))}\n\n`);
+  }
+
+  setInterval(() => {
+    for (const eventId of pending) {
+      pending.delete(eventId);
+      const found = findEvent(eventId);
+      const set = viewers.get(eventId);
+      if (found && set?.size) {
+        const frame = `data: ${JSON.stringify(publicView(found.championship, found.event))}\n\n`;
+        set.forEach((res) => res.write(frame));
+      }
+    }
+  }, 400).unref();
+  setInterval(() => viewers.forEach((set) => set.forEach((res) => res.write(': ping\n\n'))), 25000).unref();
+
+  function ingest(championship, event, records, sessionId) {
+    const session = event.sessions.find((s) => s.id === (sessionId || event.liveSessionId) && s.status !== 'finished') || null;
+    for (const item of records) applyRecord(event, session, item.data, item.at);
+    touch(championship, event);
+    return session;
+  }
+
+  const bearer = (req) => String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+
+  function requireKey(envName) {
+    return async (req, res, next) => {
+      const expected = process.env[envName];
+      if (!expected) return res.status(503).json({ success: false, error: `${envName}_not_set` });
+      if (!security.timingSafeEqualStr(bearer(req), expected)) {
+        const ok = authLimit(req.ip);
+        return res.status(ok ? 401 : 429).json({ success: false, error: 'unauthorized' });
+      }
+      await loaded;
+      return next();
+    };
+  }
+  const admin = requireKey('HF_RELAY_ADMIN_KEY');
+
+  app.post('/api/ingest/rmonitor', requireKey('HF_INGEST_TOKEN'), (req, res) => {
+    const { eventId, sessionId, records, lines } = req.body || {};
+    const found = findEvent(eventId);
+    if (!found) return res.status(404).json({ success: false, error: 'unknown_event' });
+    const list = Array.isArray(records) ? records
+      : (Array.isArray(lines) ? lines.map((l) => ({ at: new Date().toISOString(), data: parseLine(l) })) : null);
+    if (!list) return res.status(400).json({ success: false, error: 'invalid_body' });
+    if (replays.has(eventId)) return res.status(409).json({ success: false, error: 'replay_running' });
+    const session = ingest(found.championship, found.event, list.filter(Boolean), sessionId);
+    return res.json({ success: true, received: list.length, sessionId: session?.id || null });
+  });
+
+  // ── Public ────────────────────────────────────────────────────────────────
+  app.get('/api/relay/events/:eventId', async (req, res) => {
+    await loaded;
+    const found = findEvent(req.params.eventId);
+    if (!found) return res.status(404).json({ success: false, error: 'unknown_event' });
+    return res.json({ success: true, ...publicView(found.championship, found.event, req.query.session) });
+  });
+
+  app.get('/api/relay/events/:eventId/stream', async (req, res) => {
+    await loaded;
+    const found = findEvent(req.params.eventId);
+    if (!found) return res.status(404).end();
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
+    const set = viewers.get(found.event.id) || new Set();
+    viewers.set(found.event.id, set.add(res));
+    send(res, found.championship, found.event);
+    req.on('close', () => set.delete(res));
+    return undefined;
+  });
+
+  // ── Organizer ─────────────────────────────────────────────────────────────
+  app.get('/api/relay/admin/championships', admin, (req, res) => {
+    res.json({
+      success: true,
+      championships: [...championships.values()].map((c) => ({
+        id: c.id, name: c.name, logo: c.logo, color: c.color,
+        events: c.events.map((e) => ({
+          id: e.id, name: e.name, liveSessionId: e.liveSessionId, teams: e.teams,
+          replaying: replays.has(e.id),
+          seen: Object.values(e.roster).map((r) => ({ kart: r.number || '', transponder: r.transponder || '', orbitsName: [r.firstName, r.lastName].filter(Boolean).join(' '), mapped: Boolean(findMapping(e, r)) })),
+          sessions: e.sessions.map((s) => ({ id: s.id, name: s.name, type: s.type, status: s.status, pitLapSec: s.pitLapSec, cars: Object.keys(s.timing.cars).length, hasPreviousRun: Boolean(s.previousRun), lastDataAt: s.timing.lastDataAt })),
+        })),
+      })),
+    });
+  });
+
+  const text = (v) => String(v || '').trim().slice(0, 80);
+
+  function applyBranding(c, body) {
+    if (body.logo !== undefined) {
+      const logo = String(body.logo || '');
+      if (logo && (!/^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,/.test(logo) || logo.length > 400_000)) return false;
+      c.logo = logo;
+    }
+    if (/^#[0-9a-f]{6}$/i.test(body.color || '')) c.color = body.color;
+    return true;
+  }
+
+  app.post('/api/relay/admin/championships', admin, (req, res) => {
+    const name = text(req.body?.name);
+    if (!name) return res.status(400).json({ success: false, error: 'name_required' });
+    const championship = { id: newId(), name, logo: '', color: '#e10600', events: [] };
+    championships.set(championship.id, championship);
+    touch(championship);
+    return res.json({ success: true, id: championship.id });
+  });
+
+  app.patch('/api/relay/admin/championships/:id', admin, (req, res) => {
+    const c = championships.get(req.params.id);
+    if (!c) return res.status(404).json({ success: false, error: 'not_found' });
+    if (!applyBranding(c, req.body || {})) return res.status(400).json({ success: false, error: 'bad_logo' });
+    touch(c);
+    c.events.forEach((e) => pending.add(e.id));
+    return res.json({ success: true });
+  });
+
+  app.delete('/api/relay/admin/championships/:id', admin, async (req, res) => {
+    championships.delete(req.params.id);
+    dirty.delete(req.params.id);
+    await storage.remove(req.params.id);
+    res.json({ success: true });
+  });
+
+  app.post('/api/relay/admin/championships/:id/events', admin, (req, res) => {
+    const c = championships.get(req.params.id);
+    const name = text(req.body?.name);
+    if (!c || !name) return res.status(400).json({ success: false, error: 'invalid' });
+    const event = { id: newId(), name, sessions: [], teams: [], roster: {}, classes: {}, liveSessionId: null, lastSessionId: null };
+    c.events.push(event);
+    touch(c, event);
+    return res.json({ success: true, id: event.id });
+  });
+
+  function withEvent(handler) {
+    return [admin, (req, res) => {
+      const found = findEvent(req.params.eventId);
+      if (!found) return res.status(404).json({ success: false, error: 'unknown_event' });
+      const session = req.params.sessionId ? found.event.sessions.find((s) => s.id === req.params.sessionId) : null;
+      if (req.params.sessionId && !session) return res.status(404).json({ success: false, error: 'unknown_session' });
+      const result = handler(req, found, session);
+      if (result?.error) return res.status(400).json({ success: false, ...result });
+      touch(found.championship, found.event);
+      return res.json({ success: true, ...result });
+    }];
+  }
+  const base = '/api/relay/admin/events/:eventId';
+
+  app.put(`${base}/teams`, ...withEvent((req, { event }) => {
+    const teams = req.body?.csv !== undefined ? parseTeamsCsv(req.body.csv) : cleanTeams(req.body?.teams);
+    if (req.body?.csv !== undefined && !teams.length) return { error: 'no_rows_or_missing_header' };
+    event.teams = teams;
+    return { count: teams.length };
+  }));
+
+  app.post(`${base}/sessions`, ...withEvent((req, { event }) => {
+    const name = text(req.body?.name);
+    if (!name || !SESSION_TYPES.includes(req.body?.type)) return { error: 'invalid' };
+    const session = { id: newId(), name, type: req.body.type, status: 'ready', pitLapSec: Number(req.body.pitLapSec) || null, timing: emptyTiming() };
+    event.sessions.push(session);
+    return { id: session.id };
+  }));
+
+  app.post(`${base}/sessions/:sessionId/:action`, ...withEvent((req, { event }, session) => {
+    const { action } = req.params;
+    if (action === 'live') {
+      event.sessions.forEach((s) => { if (s.status === 'live') s.status = 'ready'; });
+      session.status = 'live';
+      event.liveSessionId = session.id;
+      event.lastSessionId = session.id;
+    } else if (action === 'finish') {
+      session.status = 'finished';
+      if (event.liveSessionId === session.id) event.liveSessionId = null;
+    } else if (action === 'reset') {
+      session.previousRun = { at: new Date().toISOString(), cars: session.timing.cars };
+      session.timing = emptyTiming();
+    } else if (action === 'restore' && session.previousRun) {
+      session.timing.cars = session.previousRun.cars;
+      session.previousRun = null;
+    } else return { error: 'unknown_action' };
+    return {};
+  }));
+
+  // Replay a saved .log into the live session, keeping the original pacing divided by `speed`.
+  app.post(`${base}/replay`, ...withEvent((req, { championship, event }) => {
+    clearTimeout(replays.get(event.id));
+    replays.delete(event.id);
+    if (req.body?.stop) return {};
+    if (!event.liveSessionId) return { error: 'no_live_session' };
+    const speed = Math.min(Math.max(Number(req.body?.speed) || 10, 1), 1000);
+    const items = String(req.body?.log || '').split(/\r?\n/).map((row) => {
+      const tab = row.indexOf('\t');
+      return { t: tab > 0 ? Date.parse(row.slice(0, tab)) : NaN, data: parseLine(tab > 0 ? row.slice(tab + 1) : row) };
+    }).filter((i) => i.data);
+    if (!items.length) return { error: 'empty_log' };
+    let index = 0;
+    let virtual = items.find((i) => !Number.isNaN(i.t))?.t || 0;
+    const step = () => {
+      virtual += 250 * speed;
+      const batch = [];
+      // lines without timestamps are fed 20 per tick
+      while (index < items.length && (Number.isNaN(items[index].t) ? batch.length < 20 : items[index].t <= virtual)) {
+        batch.push({ at: new Date().toISOString(), data: items[index].data });
+        index += 1;
+      }
+      if (batch.length) ingest(championship, event, batch);
+      if (index < items.length) replays.set(event.id, setTimeout(step, 250));
+      else replays.delete(event.id);
+      pending.add(event.id);
+    };
+    replays.set(event.id, setTimeout(step, 0));
+    return { lines: items.length };
+  }));
+}
+
+module.exports = { registerLiveTimingRelay, applyRecord, buildRows, parseTeamsCsv, emptyTiming };

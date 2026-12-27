@@ -1,0 +1,53 @@
+.relay {
+  --relay-brand: #e10600;
+  height: 100dvh;
+  overflow: auto;
+  background: #0b0d12;
+  color: #f3f5f9;
+}
+.relay-head { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 4px solid var(--relay-brand); }
+.relay-head img { height: 48px; max-width: 96px; object-fit: contain; }
+.relay-head h1 { margin: 0; font-size: 1.15rem; }
+.relay-head p { margin: 0; color: #a5adbd; font-size: 0.85rem; }
+.relay-clock { margin-inline-start: auto; text-align: end; display: grid; gap: 2px; }
+.relay-clock strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.relay-flag { font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; background: #252a36; }
+.relay-flag--green { background: #13753c; }
+.relay-flag--yellow { background: #d9a400; color: #111; }
+.relay-flag--red { background: #b3151a; }
+.relay-tabs { display: flex; gap: 0.4rem; padding: 0.5rem 1rem; overflow-x: auto; }
+.relay button { font: inherit; border: 0; border-radius: 6px; padding: 0.45rem 0.8rem; background: var(--relay-brand); color: #fff; cursor: pointer; white-space: nowrap; }
+.relay button:disabled { opacity: 0.45; cursor: default; }
+.relay-tabs button, .relay button.ghost { background: #252a36; }
+.relay-tabs button.on { background: var(--relay-brand); }
+.relay-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.relay-table th { font-size: 0.75rem; font-weight: 600; color: #a5adbd; }
+.relay-table th, .relay-table td { padding: 0.45rem 0.35rem; text-align: center; border-bottom: 1px solid #1e232e; }
+.relay-table .relay-name { text-align: start; font-weight: 600; }
+.relay-table small { display: block; font-weight: 400; font-size: 0.72rem; color: #a5adbd; }
+.relay-pos { font-weight: 700; }
+.relay-kart { display: inline-block; min-width: 2.2em; padding: 1px 4px; border-radius: 4px; background: var(--relay-brand); font-weight: 700; }
+.relay-fastest { color: #c084fc; font-weight: 700; }
+.relay-pit { color: #ffd34d; font-weight: 700; }
+.relay-empty, .relay-note { text-align: center; color: #a5adbd; padding: 1.5rem 1rem; }
+.relay-note { font-size: 0.75rem; padding-top: 0.5rem; }
+
+.relay-admin { padding: 1rem; }
+.relay-card { max-width: 760px; margin: 0 auto 1rem; padding: 1rem; background: #141821; border-radius: 10px; display: grid; gap: 0.6rem; }
+.relay-card h2 { margin: 0; font-size: 1.05rem; }
+.relay-card p { margin: 0; font-size: 0.85rem; color: #a5adbd; overflow-wrap: anywhere; }
+.relay-card a { color: #40e0d0; }
+.relay-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.relay input:not([type="file"]):not([type="color"]), .relay select, .relay textarea {
+  font: inherit; background: #0b0d12; color: inherit; border: 1px solid #333a4a; border-radius: 6px; padding: 0.4rem 0.5rem;
+}
+.relay textarea { width: 100%; box-sizing: border-box; }
+.relay input[type="number"] { width: 6rem; }
+.relay-logo { height: 36px; }
+.relay-session { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; padding: 0.6rem; border: 1px solid #333a4a; border-radius: 8px; }
+.relay-session.on { border-color: #2fbf6c; background: #13261d; }
+.relay-msg { max-width: 760px; margin: 0 auto 0.75rem; padding: 0.5rem 0.75rem; border-radius: 6px; background: #3a2a12; color: #ffd34d; }
+@media (max-width: 480px) {
+  .relay-table { font-size: 0.8rem; }
+  .relay-table th, .relay-table td { padding: 0.35rem 0.15rem; }
+}

@@ -1,0 +1,108 @@
+import React, { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import '../assets/Relay.css';
+
+const TYPE_LABEL = { practice: 'אימון', qualifying: 'דירוג', sprint: 'ספרינט', endurance: 'סיבולת' };
+
+export function fmt(ms) {
+  if (!ms) return '—';
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor(ms / 60000) % 60;
+  const s = ((ms % 60000) / 1000).toFixed(3).padStart(6, '0');
+  if (h) return `${h}:${String(m).padStart(2, '0')}:${s}`;
+  return m ? `${m}:${s}` : (ms / 1000).toFixed(3);
+}
+
+export default function RelayLive() {
+  const { eventId } = useParams();
+  const [picked, setPicked] = useState('');
+  const [data, setData] = useState(null);
+  const [online, setOnline] = useState(false);
+  const [error, setError] = useState('');
+
+  // the stream always carries the live (or last live) session
+  useEffect(() => {
+    const source = new EventSource(`/api/relay/events/${eventId}/stream`);
+    source.onmessage = (e) => { setData(JSON.parse(e.data)); setOnline(true); setError(''); };
+    source.onerror = () => {
+      setOnline(false);
+      if (source.readyState === EventSource.CLOSED) setError('האירוע לא נמצא');
+    };
+    return () => source.close();
+  }, [eventId]);
+
+  // archived results of another session
+  const [archive, setArchive] = useState(null);
+  useEffect(() => {
+    setArchive(null);
+    if (!picked) return;
+    fetch(`/api/relay/events/${eventId}?session=${picked}`).then((r) => r.json()).then((d) => setArchive(d.session || null));
+  }, [eventId, picked]);
+
+  if (!data) return <div className="relay" dir="rtl"><p className="relay-empty">{error || 'טוען…'}</p></div>;
+
+  const session = picked ? archive : data.session;
+  const fastest = Math.min(...(session?.rows || []).map((r) => r.bestMs || Infinity));
+  const endurance = session?.type === 'endurance';
+  const flag = String(session?.flag || '').toLowerCase();
+
+  return (
+    <div className="relay" dir="rtl" style={{ '--relay-brand': data.championship.color }}>
+      <header className="relay-head">
+        {data.championship.logo && <img src={data.championship.logo} alt="" />}
+        <div>
+          <h1>{data.championship.name}</h1>
+          <p>{data.event.name}{session ? ` · ${session.name} (${TYPE_LABEL[session.type]})` : ''}</p>
+        </div>
+        <div className="relay-clock">
+          {session?.status === 'live' && session.timeToGo && <strong dir="ltr">{session.timeToGo.split('.')[0]}</strong>}
+          <span className={`relay-flag relay-flag--${flag}`}>
+            {session?.status === 'finished' ? 'תוצאות סופיות' : !online ? 'מתחבר…' : session?.status === 'live' ? 'שידור חי' : 'ממתין'}
+          </span>
+        </div>
+      </header>
+
+      <nav className="relay-tabs">
+        <button type="button" className={picked ? '' : 'on'} onClick={() => setPicked('')}>חי</button>
+        {data.sessions.map((s) => (
+          <button type="button" key={s.id} className={picked === s.id ? 'on' : ''} onClick={() => setPicked(s.id)}>{s.name}</button>
+        ))}
+      </nav>
+
+      {!session?.rows?.length ? <p className="relay-empty">אין עדיין נתונים</p> : (
+        <table className="relay-table">
+          <thead>
+            <tr>
+              <th>מק׳</th><th>קארט</th><th className="relay-name">קבוצה / נהג</th><th>הקפות</th><th>פער</th>
+              <th>אחרונה</th><th>הטובה</th>{endurance && <th>פיטס</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {session.rows.map((r) => (
+              <tr key={r.reg}>
+                <td className="relay-pos">{r.position}</td>
+                <td><span className="relay-kart">{r.kart}</span></td>
+                <td className="relay-name">
+                  {r.name}
+                  {(r.driver || r.className) && <small>{[r.driver, r.className].filter(Boolean).join(' · ')}</small>}
+                </td>
+                <td>{r.laps}</td>
+                <td dir="ltr">{r.gap}</td>
+                <td dir="ltr" className={r.inPitLap ? 'relay-pit' : ''}>{r.inPitLap ? 'PIT' : fmt(r.lastMs)}</td>
+                <td dir="ltr" className={r.bestMs === fastest ? 'relay-fastest' : ''}>{fmt(r.bestMs)}</td>
+                {endurance && (
+                  <td>
+                    {r.pitCount}
+                    {r.pitCount > 0 && <small dir="ltr">{fmt(r.pitLapTotalMs)}</small>}
+                    {r.swaps > 0 && <small>הוחלף קארט</small>}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {endurance && <p className="relay-note">פיטס מזוהה לפי הקפה ארוכה במיוחד. הזמן המוצג הוא סך זמן הקפות הפיטס.</p>}
+    </div>
+  );
+}

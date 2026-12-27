@@ -3,3 +3,4 @@ dist/
 docs/
 .env
 .env.*
+relay-agent/logs/

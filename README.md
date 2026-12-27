@@ -25,4 +25,6 @@ Or use the included `render.yaml` Blueprint.
 | `/` | Marketing homepage |
 | `/admin` | Admin panel |
 | `/live-timing` | Live timing display |
+| `/relay` | Championship / session manager for the Orbits relay ([setup](relay-agent/README.md)) |
+| `/relay/live/:eventId` | Public branded live timing |
 | `/admin/:trackName` | Track login + admin |

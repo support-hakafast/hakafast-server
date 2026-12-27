@@ -7,6 +7,10 @@ services:
     # npm start runs ensure-build.js then server.js (safety if build phase skipped)
     startCommand: npm start
     envVars:
+      - key: HF_INGEST_TOKEN
+        sync: false
+      - key: HF_RELAY_ADMIN_KEY
+        sync: false
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION

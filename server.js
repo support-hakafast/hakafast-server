@@ -14,6 +14,7 @@ const { createLiveBroadcast } = require('./liveBroadcast');
 const { createAmbTranx160Decoder } = require('./ambTranx160');
 const { scanPitPhoto } = require('./pitPhotoScan');
 const security = require('./security');
+const { registerLiveTimingRelay } = require('./liveTimingRelay');
 
 let _pricingModule = null;
 function getPricingModule() {
@@ -1554,6 +1555,8 @@ app.post('/api/display-results', (req, res) => {
   notifyWorkspace(req);
   return res.json({ success: true });
 });
+
+registerLiveTimingRelay(app, { pool });
 
 // ── Championships ────────────────────────────────────────────────────────────
 
